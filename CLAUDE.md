@@ -3120,6 +3120,11 @@ guárdala numerada.
   un grupo desde su primera página se retiran sus renglones con la clave
   vieja. `amazon_finanzas_recuadrar` (migración 0086) recalcula el control
   `cuadra` desde lo guardado en cada corrida del sync.
+  **Un grupo CERRADO con `cuadra` null se relee una vez** (`relecturaPendiente`
+  en `finanzas-sync.ts`; revisión del 29-nov-2026): se había leído aún abierto
+  y nunca se releyó al cerrar, así que le faltaban sus últimos eventos (9–23
+  oct −$2,703, 6–20 nov −$1,256, 20–25 nov −$702) y no se avisaba porque solo
+  se grita `cuadra = false`.
   El NÚMERO DE CONTROL es el `OriginalTotal` del grupo cerrado: la suma de
   sus eventos tiene que darlo (`cuadra`); si no, se declara. El grupo
   abierto se relee cada hora. Los RPC `amazon_finanzas_por_sku` / `_otros` /
