@@ -4,16 +4,16 @@ import { factorNeto, netoTikTok, nivelesDePrecio, nivelesDesdeNormal, parametros
 const p = PARAMETROS_POR_OMISION;
 
 describe("netoTikTok", () => {
-  it("descuenta comisión 6 %, cargo por par, afiliado 4 %, envío 8 %, retenciones sobre la base sin IVA y $2 de empaque", () => {
+  it("descuenta comisión 6 %, cargo por par, afiliado 5.3 %, envío 8 %, retenciones sobre la base sin IVA y $2 de empaque", () => {
     const d = netoTikTok(500, p);
     expect(d.comision).toBeCloseTo(30, 6);
     expect(d.cargo).toBe(6);
-    expect(d.afiliado).toBeCloseTo(20, 6);
+    expect(d.afiliado).toBeCloseTo(26.5, 6);
     expect(d.envio).toBeCloseTo(40, 6);
     expect(d.ivaRetenido).toBeCloseTo((500 / 1.16) * 0.08, 6);
     expect(d.isrRetenido).toBeCloseTo((500 / 1.16) * 0.025, 6);
     expect(d.empaque).toBe(2);
-    expect(d.neto).toBeCloseTo(500 - 30 - 6 - 20 - 40 - (500 / 1.16) * 0.105 - 2, 6);
+    expect(d.neto).toBeCloseTo(500 - 30 - 6 - 26.5 - 40 - (500 / 1.16) * 0.105 - 2, 6);
   });
 });
 
