@@ -45,18 +45,18 @@ function dinero(x: number, moneda: string): string {
   return moneda === "MXN" ? pesos(x) : `${moneda} ${x.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-const COLOR_GANANCIA = (g: number | null) => (g == null ? "var(--ink-2)" : g < 0 ? "var(--estado-critico)" : "var(--estado-bien)");
-
 /**
  * La lista de los LIVE propios del rango, cada uno con lo que TikTok dice
- * (venta atribuida, pedidos, espectadores, pico) y lo que el ERP sabe de los
- * pedidos de la tienda que entraron en su ventana (lo que paga TikTok, costo
- * y ganancia). Al abrir un renglón: los productos vendidos en ese live según
- * TikTok, el tráfico y la interacción, y los pedidos uno por uno.
+ * (venta atribuida, pedidos, espectadores, pico). Al abrir un renglón: los
+ * productos vendidos en ese live según TikTok, el tráfico y la interacción.
+ * SOLO lo que TikTok atribuye al live: los pedidos de la tienda que entraron
+ * en su ventana se siguen guardando, pero no se enseñan (dueño, 29-nov-2026:
+ * «quiero que sea lo que se atribuye directamente al live, no los demás
+ * pedidos»; «bórralo de la gráfica, todo lo que tiene que ver con eso»).
  */
 export function LivesTikTok({ lives }: { lives: LiveGuardado[] }) {
   return (
-    <Seccion titulo="Cada LIVE" descripcion="Del más reciente al más viejo. Abre un renglón para ver los productos, el tráfico y los pedidos." sinRelleno>
+    <Seccion titulo="Cada LIVE" descripcion="Del más reciente al más viejo, con lo que TikTok le atribuye a cada uno. Abre un renglón para ver los productos y el tráfico." sinRelleno>
       <div className="tabla-caja">
         <table className="datos">
           <thead>
@@ -69,16 +69,11 @@ export function LivesTikTok({ lives }: { lives: LiveGuardado[] }) {
               <th className="num">Venta TikTok</th>
               <th className="num">Pedidos TikTok</th>
               <th className="num">Piezas</th>
-              <th className="num">Pedidos tienda</th>
-              <th className="num">Me paga TikTok</th>
-              <th className="num">Ganancia</th>
             </tr>
           </thead>
           <tbody>
             {lives.map((l) => {
               const s = l.sesion;
-              const p = l.pedidos;
-              const t = p?.totales;
               const venta = ventaEnPesos(s, l.productos);
               const mon = s.ventas.moneda;
               return (
@@ -119,22 +114,12 @@ export function LivesTikTok({ lives }: { lives: LiveGuardado[] }) {
                   </td>
                   <td className="num cifra" title={`${n(s.ventas.clientes)} clientes · ${n(s.ventas.productosVendidos)} productos distintos`}>{n(s.ventas.pedidos)}</td>
                   <td className="num cifra">{n(s.ventas.piezas)}</td>
-                  <td className="num cifra" title={t ? `${n(t.pares)} pares · ${pesos(t.cobrado)} de venta · pedidos de la tienda entre el inicio y ${p!.ventana.minutosDespues} min después del fin` : "todavía no se arman"}>
-                    {t ? n(t.pedidos) : "—"}
-                  </td>
-                  <td className="num cifra" title={t?.pedidosSinDato ? `${t.pedidosSinDato} pedidos sin dato de TikTok todavía` : undefined}>
-                    {t && t.pagaTikTok ? pesos(t.pagaTikTok) : "—"}
-                    {t?.pedidosSinDato ? <div className="text-xs" style={{ color: "var(--estado-alerta)" }}>{t.pedidosSinDato} sin dato</div> : null}
-                  </td>
-                  <td className="num cifra font-semibold" style={{ color: COLOR_GANANCIA(t && t.pedidosConGanancia ? t.ganancia : null) }} title={t ? `sobre ${t.pedidosConGanancia} pedidos con dato y costo${t.pedidosSinCosto ? ` · ${t.pedidosSinCosto} sin costo` : ""}` : undefined}>
-                    {t && t.pedidosConGanancia ? pesos(t.ganancia) : "—"}
-                  </td>
                 </tr>
               );
             })}
             {!lives.length ? (
               <tr>
-                <td className="px-4 py-6 text-center text-sm texto-2" colSpan={11}>
+                <td className="px-4 py-6 text-center text-sm texto-2" colSpan={8}>
                   Sin LIVE propios en estas fechas.
                 </td>
               </tr>
@@ -148,8 +133,6 @@ export function LivesTikTok({ lives }: { lives: LiveGuardado[] }) {
 
 function DetalleLive({ live }: { live: LiveGuardado }) {
   const s = live.sesion;
-  const p = live.pedidos;
-  const t = p?.totales;
   const mon = s.ventas.moneda;
   return (
     <div className="mt-3 grid gap-4 text-xs lg:grid-cols-2">
@@ -181,7 +164,9 @@ function DetalleLive({ live }: { live: LiveGuardado }) {
           <dt className="texto-2">Seguidores nuevos</dt>
           <dd className="num">{n(s.interaccion.seguidoresNuevos)}</dd>
         </dl>
-        <div className="mb-1 mt-3 font-medium">Productos vendidos en el live</div>
+      </div>
+      <div>
+        <div className="mb-1 font-medium">Productos vendidos en el live</div>
         {live.productos == null ? (
           <p className="texto-2">Todavía no se leen: llegan en la siguiente hora.</p>
         ) : !live.productos.length ? (
@@ -211,58 +196,6 @@ function DetalleLive({ live }: { live: LiveGuardado }) {
               ))}
             </tbody>
           </table>
-        )}
-      </div>
-      <div>
-        <div className="mb-1 font-medium">Pedidos de la tienda en la ventana del live</div>
-        {!p ? (
-          <p className="texto-2">Todavía no se arman: llegan en la siguiente hora.</p>
-        ) : (
-          <>
-            <p className="texto-2">
-              Lo que entró a la tienda (sin creadores) entre {fechaHora(p.ventana.desde, false)} y {fechaHora(p.ventana.hasta, false)} ({p.ventana.minutosDespues} min después del fin). TikTok no dice qué pedido salió del live; TikTok le atribuye {n(s.ventas.pedidos)}.
-              {t!.deCreadores ? ` ${n(t!.deCreadores)} pedidos de creadores en el mismo rato quedan fuera.` : ""}
-              {t!.sinRevisar ? ` ${n(t!.sinRevisar)} aún sin revisar contra afiliados.` : ""}
-            </p>
-            <div className="num my-1">
-              {n(t!.pedidos)} pedidos · {n(t!.pares)} pares · venta {pesos(t!.cobrado)} · me paga TikTok {pesos(t!.pagaTikTok)}
-              {t!.pedidosSinDato ? ` (${t!.pedidosSinDato} sin dato)` : ""} · costo {pesos(t!.costo)} ·{" "}
-              <span className="font-semibold" style={{ color: COLOR_GANANCIA(t!.pedidosConGanancia ? t!.ganancia : null) }}>
-                ganancia {t!.pedidosConGanancia ? pesos(t!.ganancia) : "—"}
-              </span>
-              {t!.pedidosSinCosto ? ` · ${t!.pedidosSinCosto} sin costo` : ""}
-            </div>
-            {p.pedidos.length ? (
-              <table className="datos">
-                <thead>
-                  <tr>
-                    <th>Hora</th>
-                    <th>Pedido</th>
-                    <th>SKU</th>
-                    <th className="num">Venta</th>
-                    <th className="num">Paga TikTok</th>
-                    <th className="num">Costo</th>
-                    <th className="num">Ganancia</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {p.pedidos.map((o) => (
-                    <tr key={o.orderId}>
-                      <td className="whitespace-nowrap">{fechaHora(o.creadoEn, false)}</td>
-                      <td className="num">{o.orderId}</td>
-                      <td>{o.skus.map((k) => (k.cantidad > 1 ? `${k.sku} ×${k.cantidad}` : k.sku)).join(", ")}</td>
-                      <td className="num">{pesos(o.cobrado)}</td>
-                      <td className="num">{o.pagaTikTok != null ? pesos(o.pagaTikTok) : <span style={{ color: "var(--estado-alerta)" }}>sin dato</span>}</td>
-                      <td className="num texto-2">{o.costo != null ? pesos(o.costo) : "sin costo"}</td>
-                      <td className="num font-semibold" style={{ color: COLOR_GANANCIA(o.ganancia) }}>{o.ganancia != null ? pesos(o.ganancia) : "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <p className="texto-2">Ningún pedido de la tienda entró en ese rato.</p>
-            )}
-          </>
         )}
       </div>
     </div>

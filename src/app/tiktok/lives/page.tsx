@@ -24,10 +24,13 @@ function horas(min: number): string {
 
 /**
  * Mis LIVE: los LIVE propios de la tienda (cuenta oficial y de marketing; los
- * de creadores no), con lo que TikTok dice de cada uno y los pedidos de la
- * tienda que entraron mientras duró. Todo sale de `tiktok_lives`, que llena
- * el cron de pagos cada hora (`servicios/tiktok-lives.ts`); la pantalla solo
- * lee. Pedido del dueño (13-nov-2026).
+ * de creadores no), con lo que TikTok dice de cada uno. Todo sale de
+ * `tiktok_lives`, que llena el cron de pagos cada hora
+ * (`servicios/tiktok-lives.ts`); la pantalla solo lee. Pedido del dueño
+ * (13-nov-2026). Desde el 29-nov-2026 la pantalla enseña SOLO lo que TikTok
+ * atribuye al live: los pedidos de la tienda en la ventana del live (me paga
+ * TikTok, ganancia) se siguen guardando pero ya no salen (dueño: «quiero que
+ * sea lo que se atribuye directamente al live, no los demás pedidos»).
  */
 export default async function MisLivesPage({ searchParams }: { searchParams: Promise<{ desde?: string; hasta?: string }> }) {
   const sp = await searchParams;
@@ -40,14 +43,13 @@ export default async function MisLivesPage({ searchParams }: { searchParams: Pro
   const admin = clienteAdmin();
   const datos = await cargarMisLives(admin, cuenta.id, rango);
   const r = datos.resumen;
-  const conGanancia = r.pedidosTienda - r.pedidosSinDato - r.pedidosSinCosto;
 
   return (
     <Pagina vivo={300_000}>
       <Encabezado
         ceja="TikTok Shop"
         titulo="Mis LIVE"
-        descripcion="Cada LIVE propio: qué se vendió, cuántos lo vieron, los pedidos que entraron y cuánto dejaron."
+        descripcion="Cada LIVE propio según TikTok: qué se vendió, cuántos pedidos le atribuye y cuántos lo vieron."
         frescura={datos.leidoEn ?? undefined}
         ayuda={
           <>
@@ -59,12 +61,10 @@ export default async function MisLivesPage({ searchParams }: { searchParams: Pro
               se enseña en dólares al abrir el renglón). Nunca se convierte con un tipo de cambio.
             </p>
             <p>
-              TikTok no dice qué pedido salió de qué live, así que «Pedidos tienda», «Me paga TikTok» y «Ganancia» son los
-              pedidos de la TIENDA (sin creador) que entraron entre el inicio del live y 30 minutos después de su fin: lo
-              que TikTok paga por cada uno según sus transacciones (nunca una estimación) menos el costo de Productos y
-              costos. Un pedido del que TikTok aún no publica transacciones va «sin dato» y no entra a la ganancia.
+              Todo lo que se enseña es lo que TikTok ATRIBUYE al live; los demás pedidos de la tienda que entraron a esa
+              hora no se cuentan aquí (van en Ventas TikTok).
             </p>
-            <p>Se lee cada hora junto con los pagos; los productos y los pedidos de un live recién terminado se completan en la siguiente hora.</p>
+            <p>Se lee cada hora junto con los pagos; los productos de un live recién terminado se completan en la siguiente hora.</p>
           </>
         }
       />
@@ -97,18 +97,8 @@ export default async function MisLivesPage({ searchParams }: { searchParams: Pro
           nota={r.lives ? `durante los LIVE, según TikTok · ${n(r.likes)} likes · ${n(r.comentarios)} comentarios` : "según TikTok"}
           tono={r.seguidoresNuevos ? "bien" : "neutro"}
         />
-        <Ficha
-          titulo="Me paga TikTok"
-          valor={r.pagaTikTok ? pesos(r.pagaTikTok) : "—"}
-          nota={`${n(r.pedidosTienda)} pedidos de la tienda en la ventana de los LIVE${r.pedidosSinDato ? ` · ${r.pedidosSinDato} sin dato` : ""}`}
-          tono={r.pedidosSinDato ? "alerta" : "neutro"}
-        />
-        <Ficha
-          titulo="Ganancia"
-          valor={conGanancia > 0 ? pesos(r.ganancia) : "—"}
-          nota={conGanancia > 0 ? `sobre ${n(conGanancia)} pedidos con dato y costo${r.pedidosSinCosto ? ` · ${r.pedidosSinCosto} sin costo` : ""}` : "se calcula con el pago de TikTok y el costo capturado"}
-          tono={conGanancia > 0 && r.ganancia < 0 ? "critico" : "neutro"}
-        />
+        <Ficha titulo="Ticket promedio" valor={r.pedidosTikTok ? pesos(r.gmv / r.pedidosTikTok) : "—"} nota="venta atribuida ÷ pedidos que TikTok atribuye" />
+        <Ficha titulo="Piezas por pedido" valor={r.pedidosTikTok ? (Math.round((r.piezas / r.pedidosTikTok) * 10) / 10).toLocaleString("es-MX") : "—"} nota="según TikTok" />
       </Cifras>
 
       <LivesTikTok lives={datos.lives} />
