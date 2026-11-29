@@ -154,6 +154,27 @@ async function gruposDeLaCuenta(admin: any, cliente: Cliente, opts: { forzarList
   if (error) throw new Error(`amazon_finanzas_grupos: ${error.message}`);
   const lista = (guardados ?? []) as (FilaGrupo & { actualizado_en: string })[];
 
+  // Un grupo CERRADO que se dio por leído sin número de control (cuadra
+  // null) se leyó mientras seguía abierto y nunca se releyó tras cerrar: le
+  // faltan los eventos de sus últimos minutos. El 29-nov-2026 eran cuatro
+  // (9–23 oct, 23–28 oct, 6–20 nov y 20–25 nov), tres con $2,703, $1,256 y
+  // $702 de menos, y nadie lo veía porque solo se avisa `cuadra = false`.
+  // Se vuelve a leer UNA vez: al cerrarlo ya cerrado, su cuadre es sí o no.
+  const sinControl = relecturaPendiente(lista);
+  if (sinControl.length) {
+    for (const g of sinControl) {
+      const { error: e } = await admin
+        .from("amazon_finanzas_grupos")
+        .update({ completo: false, cuadra: null, token_siguiente: null, paginas: 0 })
+        .eq("account_id", accountId)
+        .eq("grupo_id", g.grupo_id);
+      if (e) throw new Error(`amazon_finanzas_grupos: ${e.message}`);
+      g.completo = false;
+      g.token_siguiente = null;
+      g.paginas = 0;
+    }
+  }
+
   const masReciente = lista.reduce((m, g) => Math.max(m, Date.parse(g.actualizado_en) || 0), 0);
   const toca = opts.forzarLista || !lista.length || Date.now() - masReciente > REFRESCAR_GRUPOS_MS;
   let nuevos = 0;
@@ -197,6 +218,13 @@ async function gruposDeLaCuenta(admin: any, cliente: Cliente, opts: { forzarList
     }
   }
   return { grupos: lista, nuevos };
+}
+
+/** Grupos cerrados (MXN, con total) dados por leídos sin número de control: se leyeron aún abiertos. */
+export function relecturaPendiente<T extends FilaGrupo>(grupos: T[]): T[] {
+  return grupos.filter(
+    (g) => (!g.moneda || g.moneda === "MXN") && g.estado === "Closed" && g.completo && g.cuadra == null && g.total_original != null,
+  );
 }
 
 /** Qué grupo leer ahora: el abierto si le toca releerse; si no, el cerrado más reciente sin terminar. */

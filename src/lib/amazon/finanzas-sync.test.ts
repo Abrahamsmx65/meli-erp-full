@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { elegirGrupo, periodosDeGrupo, sincronizarFinanzas } from "./finanzas-sync";
+import { elegirGrupo, periodosDeGrupo, relecturaPendiente, sincronizarFinanzas } from "./finanzas-sync";
 
 const ahora = Date.parse("2026-09-09T18:00:00Z");
 const grupo = (x: Partial<Parameters<typeof elegirGrupo>[0][number]>) => ({
@@ -104,6 +104,22 @@ const envio = (orden: string, principal: number, comision: number) => ({
 });
 
 describe("sincronizarFinanzas", () => {
+  it("relee UNA vez el grupo cerrado que se dio por leído sin control (se leyó aún abierto)", async () => {
+    const admin = adminFalso([grupo({ grupo_id: "g1", total_original: 90, completo: true, cuadra: null, paginas: 1, eventos: 0, suma_eventos: 0 })]);
+    const cliente: any = {
+      cuenta: { accountId: "cta" },
+      msRestantes: () => 100_000,
+      llamar: vi.fn(async () => ({ payload: { FinancialEvents: { ShipmentEventList: [envio("A", 100, -10)] } } })),
+    };
+    const r = await sincronizarFinanzas(admin, cliente);
+    expect(r.gruposLeidos).toEqual(["g1"]);
+    expect(admin.grupos.get("g1")).toMatchObject({ completo: true, cuadra: true, suma_eventos: 90 });
+    // Con su control ya puesto no se vuelve a leer.
+    expect(relecturaPendiente([...admin.grupos.values()] as any)).toEqual([]);
+    expect(relecturaPendiente([grupo({ estado: "Open", completo: true, total_original: 5 }), grupo({ completo: true, cuadra: false })])).toEqual([]);
+  });
+
+
   it("lee un grupo cerrado por páginas, guarda cada evento con su clave y lo cierra cuadrado contra el total", async () => {
     // 90 + 90 − 58 + 168 = 290: el total del grupo.
     const admin = adminFalso([grupo({ grupo_id: "g1", total_original: 290 })]);
