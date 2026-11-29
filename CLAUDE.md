@@ -3422,6 +3422,25 @@ guárdala numerada.
   $410,966, retiros $3,692,260 y $3,181,615). El sheet NUNCA se escribe;
   si Google no lo entrega (deja de estar compartido) no se toca nada y el
   error queda en la constancia.
+- **Números mide lo que TikTok se queda contra el INGRESO de TikTok, no contra
+  lo que pagó el cliente** (migración 0166, `tiktok_tarifas_por_modelo`; dueño,
+  29-nov-2026: «me tienen que gastar 24 % de envío, comisión y retenciones, más
+  afiliados; los números no me cuadran»): el RPC dividía entre precio × cantidad
+  de los renglones (ya con el descuento que TikTok pone de su bolsa, $188 contra
+  $197 de ingreso por par) y además contaba los pedidos CANCELADOS (678 en 30
+  días) como venta con pago cero; Números decía ~25 % + $6 (GT135 23.5 %) y lo
+  real es 28.4 % + $6: 8 % servicio, 6 % comisión, 9.1 % IVA e ISR retenidos y
+  5.3 % de afiliados (el 80 % de la venta lleva afiliado, a 5–10 % de la base
+  sin IVA). Sin afiliados sale 24.1 %. El precio que se fija en TikTok es el
+  del vendedor, por eso la base es el ingreso. El Estado de resultados, Ventas
+  TikTok y el correo ya contaban sobre el ingreso (31 % de cargos en
+  noviembre) y no cambiaron.
+- **`publicidad_resumen_items` ya no ordena toda la historia** (migración 0165,
+  índice `publicidad_diaria_cuenta_item_fecha_idx`): el correo de publicidad
+  del 26-nov-2026 salió sin el calzado por «statement timeout»; sacaba el
+  último estado de cada anuncio ordenando los 195 mil renglones (22 MB a
+  disco) en cada página. Ahora suma el rango y busca el último renglón por
+  índice: 640 ms → 70 ms, mismo resultado renglón por renglón.
 - **CALCULADORA FISCAL: precio de compra entre empresas** (`/finanzas/calculadora`
   «Calculadora fiscal» en Negocio; `finanzas/calculadora-precios.ts` motor
   puro con pruebas, `servicios/calculadora-precios.ts`, `POST
