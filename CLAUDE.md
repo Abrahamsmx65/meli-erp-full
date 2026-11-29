@@ -3434,7 +3434,11 @@ guárdala numerada.
   sin IVA). Sin afiliados sale 24.1 %. El precio que se fija en TikTok es el
   del vendedor, por eso la base es el ingreso. El Estado de resultados, Ventas
   TikTok y el correo ya contaban sobre el ingreso (31 % de cargos en
-  noviembre) y no cambiaron.
+  noviembre) y no cambiaron. Y **Precios para TikTok usa 5.3 % de afiliados**
+  (`PARAMETROS_POR_OMISION.afiliadoPct`; dueño, mismo día: «ponlo en 5.3 %»;
+  era el 4 % fijo del 1-oct-2026): con él suben el relámpago normal, el live,
+  la campaña, el precio del catálogo de creadores y el sugerido de las
+  relámpagos (k pasa de 0.7295 a 0.7165, ~1.8 % más de precio).
 - **`publicidad_resumen_items` ya no ordena toda la historia** (migración 0165,
   índice `publicidad_diaria_cuenta_item_fecha_idx`): el correo de publicidad
   del 26-nov-2026 salió sin el calzado por «statement timeout»; sacaba el

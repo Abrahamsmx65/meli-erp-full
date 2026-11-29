@@ -30,7 +30,7 @@ const DIAS_POR_OMISION = 30;
 const CAMPOS: { clave: keyof ParametrosPrecioTikTok; nombre: string; unidad: string; paso: string }[] = [
   { clave: "comisionPct", nombre: "Comisión de TikTok", unidad: "% del precio", paso: "0.1" },
   { clave: "cargoPorPar", nombre: "Cargo fijo por par", unidad: "$", paso: "0.5" },
-  { clave: "afiliadoPct", nombre: "Afiliados (creadores)", unidad: "% del precio", paso: "0.5" },
+  { clave: "afiliadoPct", nombre: "Afiliados (creadores)", unidad: "% del precio", paso: "0.1" },
   { clave: "ivaRetenidoPct", nombre: "IVA retenido", unidad: "% de la base sin IVA", paso: "0.5" },
   { clave: "isrRetenidoPct", nombre: "ISR retenido", unidad: "% de la base sin IVA", paso: "0.1" },
   { clave: "ivaPct", nombre: "IVA de la venta", unidad: "%", paso: "1" },
@@ -186,7 +186,7 @@ export default async function PreciosTikTok({ searchParams }: { searchParams: Pr
           afiliados + {pesosC(ejemplo.envio)} de envío + {pesosC(ejemplo.ivaRetenido + ejemplo.isrRetenido)} de IVA e ISR retenidos +{" "}
           {pesosC(ejemplo.empaque)} de empaque: me quedan {pesosC(ejemplo.neto)}. Del precio llega el {Math.round(k * 1000) / 10} % menos lo
           fijo. Por omisión: comisión {PARAMETROS_POR_OMISION.comisionPct} % (todavía no la cobran, pero va a empezar), ${PARAMETROS_POR_OMISION.cargoPorPar} por par,
-          afiliados {PARAMETROS_POR_OMISION.afiliadoPct} % fijo aunque la comisión real sea otra, envío {PARAMETROS_POR_OMISION.envioPct} %, IVA{" "}
+          afiliados {PARAMETROS_POR_OMISION.afiliadoPct} % fijo (el promedio real de toda la venta), envío {PARAMETROS_POR_OMISION.envioPct} %, IVA{" "}
           {PARAMETROS_POR_OMISION.ivaRetenidoPct} % e ISR {PARAMETROS_POR_OMISION.isrRetenidoPct} % sobre la base sin IVA y ${PARAMETROS_POR_OMISION.empaquePorPar} de
           empaque por par.
             </p>

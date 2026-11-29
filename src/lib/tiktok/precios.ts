@@ -4,7 +4,8 @@
  * Pedido del dueño (1-oct-2026): «basándome en lo que recibo de MELI por un
  * producto quiero recibir lo mismo en TikTok, tomando en cuenta sus
  * comisiones e impuestos; el costo de afiliados lo calculamos a 4 % fijo
- * aunque sea más». Tres niveles (ajuste del dueño, 1-oct-2026): relámpago
+ * aunque sea más»; el 29-nov-2026 lo subió a 5.3 %, el promedio real de
+ * afiliados sobre toda la venta de TikTok en 30 días. Tres niveles (ajuste del dueño, 1-oct-2026): relámpago
  * NORMAL = el precio que deja lo mismo que MELI; relámpago LIVE = 5 % abajo
  * de ese «aunque me deje menos dinero que MELI»; campaña regular = 5 %
  * arriba del normal.
@@ -15,7 +16,7 @@
  *   neto = P − comisión (6 % de P; dueño, 1-oct-2026: «es 6 % pero no me
  *                han cobrado, aunque van a comenzar pronto»: se descuenta ya)
  *            − cargo fijo por par ($6, el que sale en lo liquidado)
- *            − afiliado (4 % de P, regla del dueño)
+ *            − afiliado (5.3 % de P, regla del dueño)
  *            − envío (8 % de P; dueño: «el envío no es $19, es 8 %»)
  *            − IVA retenido (8 %) e ISR retenido (2.5 %) sobre la base SIN IVA (P / 1.16)
  *            − empaque ($2 por par, dueño)
@@ -30,7 +31,7 @@ export interface ParametrosPrecioTikTok {
   comisionPct: number;
   /** cargo fijo de TikTok por par, en pesos */
   cargoPorPar: number;
-  /** comisión a creadores (afiliados) sobre el precio, en %; el dueño la fija en 4 */
+  /** comisión a creadores (afiliados) sobre el precio, en %; el dueño la fija en 5.3 */
   afiliadoPct: number;
   /** IVA retenido sobre la base sin IVA, en % */
   ivaRetenidoPct: number;
@@ -49,7 +50,7 @@ export interface ParametrosPrecioTikTok {
 export const PARAMETROS_POR_OMISION: ParametrosPrecioTikTok = {
   comisionPct: 6,
   cargoPorPar: 6,
-  afiliadoPct: 4,
+  afiliadoPct: 5.3,
   ivaRetenidoPct: 8,
   isrRetenidoPct: 2.5,
   ivaPct: 16,
