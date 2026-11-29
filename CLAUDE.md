@@ -1975,6 +1975,19 @@ guárdala numerada.
   inventa nada (`livesSinVentaEnPesos` en el resumen); la pantalla enseña
   los montos de la sesión con su moneda. Nunca se convierte con un tipo de
   cambio.
+  **Desde el 29-nov-2026 la pantalla enseña SOLO lo que TikTok ATRIBUYE
+  al live** (dueño, al ver «Me paga TikTok» $24,287 contra «Venta TikTok»
+  $18,302 en el live del 27-nov: «¿cómo TikTok va a pagar más de lo que se
+  generó?»; la venta eran los 64 pedidos directos que TikTok le cuelga al
+  live y el pago salía de los 95 pedidos de la tienda que entraron en la
+  ventana, $32,677 cobrados; «quiero que sea lo que se atribuye directamente
+  al live, no los demás pedidos», «bórralo de la gráfica, todo lo que tiene
+  que ver con eso»): se quitaron de `/tiktok/lives` las columnas Pedidos
+  tienda, Me paga TikTok y Ganancia, las fichas de Me paga y Ganancia y el
+  detalle de pedidos del renglón; quedan Venta TikTok, pedidos, piezas,
+  espectadores, pico, seguidores, ticket promedio y piezas por pedido. El
+  motor (`pedidosDelLive`) y `tiktok_lives.pedidos` se siguen llenando por si
+  hacen falta, pero no se enseñan.
   **Seguidores nuevos por LIVE** (dueño, 15-nov-2026: «¿cuántos seguidores
   nuevos tenemos por el live?»): `new_followers` de `interaction_performance`
   (17 en el del 12-nov) ya se guardaba en `interaccion.seguidoresNuevos`;
