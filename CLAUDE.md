@@ -1027,7 +1027,16 @@ guárdala numerada.
   ENTEROS antes de tocar TikTok (tres 500 en `/api/tiktok/cortes` y uno en
   `/simular`; el dueño: «no me dejó hacer un corte, me sale bad request»).
   **UN SOLO CORTE A LA VEZ** (`conCandadoDeCorte`, recurso `tiktok-corte`
-  en `candados_trabajo`, `ERROR_CORTE_EN_CURSO`, 409 en la ruta): el
+  en `candados_trabajo`, `ERROR_CORTE_EN_CURSO`, 409 en la ruta; el candado
+  vive `TTL_CANDADO_CORTE_S` = 810 s, TODO lo que vive la función): el
+  30-nov-2026 el candado duraba 320 s y el corte 740: la ronda que la
+  pantalla reintentó entró a medio corte, confirmó los MISMOS 988 pedidos
+  (TikTok contesta «ya enviado» y se cuenta como confirmado) y se unió al
+  #164, que quedó en 1,975 pedidos / 2,333 pares con 988 marcados (dueño:
+  «creo que están repetidos los pedidos»). Ni el kardex ni las salidas al
+  3PL se duplicaron (índice único); el corte se corrigió por SQL a 988 /
+  1,167 y al UNIR solo se suman los pedidos que el corte aún no tiene
+  (`yaEnCorte` en `hacerCorte`). El
   23-sep-2026 a las 10:33 la ronda automática y otro clic corrieron
   juntos sobre los mismos 118 pedidos; el primero se unió al #37 y el
   segundo, que ya no encontró los «sin tiempo» en los errores del #37,
