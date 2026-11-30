@@ -926,11 +926,25 @@ export async function hacerCorte(
     unido = true;
     numero = unirA.numero;
     corte = { id: unirA.id };
+    // Al corte se le suman SOLO los pedidos que todavía no son suyos. El
+    // 30-nov-2026 dos rondas del mismo corte corrieron encimadas (el candado
+    // vencía a los 320 s y el corte vive 740): las dos confirmaron los mismos
+    // 988 pedidos (TikTok contesta «ya enviado» y cuenta como confirmado), la
+    // segunda se unió a la primera y el #164 decía 1,975 pedidos y 2,333
+    // pares con 988 marcados (dueño: «creo que están repetidos los pedidos»).
+    const yaEnCorte = new Set<string>();
+    await porTandas(confirmados, TANDA_IDS, async (tanda) => {
+      const { data } = await admin.from("tiktok_ordenes").select("order_id").eq("account_id", accountId).eq("corte_id", unirA.id).in("order_id", tanda);
+      for (const o of data ?? []) yaEnCorte.add(String(o.order_id));
+      return [];
+    });
+    const nuevosEnCorte = confirmados.filter((id) => !yaEnCorte.has(id));
+    const paresNuevos = nuevosEnCorte.reduce((a, id) => a + (vivosPorPedido.get(id) ?? []).reduce((b, r) => b + r.cantidad, 0), 0);
     const { error } = await admin
       .from("tiktok_cortes")
       .update({
-        pedidos: (unirA.pedidos ?? 0) + confirmados.length,
-        pares: (unirA.pares ?? 0) + pares,
+        pedidos: (unirA.pedidos ?? 0) + nuevosEnCorte.length,
+        pares: (unirA.pares ?? 0) + paresNuevos,
         errores: erroresAlUnir(unirA.errores ?? [], errores, pendientes.map((p) => p.orderId)),
         // Se renumera con los paquetes nuevos (nadie ha preparado nada):
         // la numeración congelada vuelve a nacer en el siguiente armado.
@@ -942,7 +956,7 @@ export async function hacerCorte(
     // nuevos (las guías de cada paquete siguen guardadas).
     await admin.storage
       .from(BUCKET_GUIAS)
-      .remove(rutasPdfCorte(accountId, unirA.id, (unirA.pedidos ?? 0) + confirmados.length))
+      .remove(rutasPdfCorte(accountId, unirA.id, (unirA.pedidos ?? 0) + nuevosEnCorte.length))
       .then(() => undefined, () => undefined);
   } else {
     // El número del corte: consecutivo por cuenta.
@@ -1095,6 +1109,13 @@ async function corteDeHoyQueContinua(
 
 /** Recurso del candado: mientras un corte corre, otro no arranca. */
 const CANDADO_CORTE = "tiktok-corte";
+/**
+ * El candado tiene que vivir TODO lo que vive la función del corte (800 s):
+ * con 320 s vencía a medio corte y la ronda que la pantalla reintentaba (o
+ * un segundo clic) entraba y confirmaba los mismos pedidos (30-nov-2026,
+ * corte #164).
+ */
+const TTL_CANDADO_CORTE_S = 810;
 /** El mensaje con el que se rechaza el segundo clic. */
 export const ERROR_CORTE_EN_CURSO = "Ya hay un corte en curso: espera a que termine (la pantalla lo relanza sola si se queda sin tiempo).";
 
@@ -1108,7 +1129,7 @@ export const ERROR_CORTE_EN_CURSO = "Ya hay un corte en curso: espera a que term
  * esos pedidos.
  */
 export async function conCandadoDeCorte<T>(admin: any, accountId: string, tarea: () => Promise<T>): Promise<T> {
-  const token = await adquirirCandado(admin, accountId, CANDADO_CORTE, 320);
+  const token = await adquirirCandado(admin, accountId, CANDADO_CORTE, TTL_CANDADO_CORTE_S);
   if (!token) throw new Error(ERROR_CORTE_EN_CURSO);
   try {
     return await tarea();
