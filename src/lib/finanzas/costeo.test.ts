@@ -240,7 +240,9 @@ describe("Números: las fórmulas del sheet del dueño", () => {
     expect(r.promedioMeli).toEqual({ porPar: 98.33, pares: 2229 });
     expect(r.ganancia).toBeCloseTo(r.gananciaRelampago!, 8);
     expect(r.pvpAmazon).toBeCloseTo((r.recibirAmazon! + 35.43 + 6.7) / (1 - 0.1263 - 0.0695), 8);
-    const queda = 1 - (78.64 + 6) / 113.37;
+    // Lo real sin los afiliados que hubo (4.55 %) y con el afiliado fijo de 5.3 %.
+    const queda = 1 - (78.64 + 6) / 113.37 - 0.0455 + 0.053;
+    expect(r.usado.tiktok.pctTotal).toBeCloseTo(queda, 9);
     expect(r.tiktokLives).toBeCloseTo((r.recibirAmazon! + 6) / (1 - queda), 8);
   });
 
@@ -336,6 +338,26 @@ describe("Números: el relámpago de aquí manda (8-nov-2026)", () => {
     expect(r.recibidoMeli).toMatchObject({ fuente: "real", porPar: 126.99 });
   });
 
+  it("TikTok: el afiliado es fijo (5.3 %), así que quién lo vendió no cambia el precio", async () => {
+    const { calcularNumeros, tarifasGenerales, quedaTikTok, AFILIADO_TIKTOK, ENTRADA_VACIA } = await import("./numeros");
+    expect(AFILIADO_TIKTOK).toBeCloseTo(0.053, 9);
+    // Mismo cobro de TikTok sin afiliados (23.2 % + $6); uno se vendió sin creador y el otro con 7.8 %.
+    const sinCreador = { pares: 58, precioPar: 200, pagoPar: 200 * (1 - 0.232) - 6, afiliadoPct: 0 };
+    const conCreador = { pares: 4553, precioPar: 200, pagoPar: 200 * (1 - 0.232 - 0.078) - 6, afiliadoPct: 0.078 };
+    expect(quedaTikTok(sinCreador.precioPar, sinCreador.pagoPar, sinCreador.afiliadoPct)).toBeCloseTo(0.232 + 0.053, 9);
+    expect(quedaTikTok(conCreador.precioPar, conCreador.pagoPar, conCreador.afiliadoPct)).toBeCloseTo(0.232 + 0.053, 9);
+    const e = { ...ENTRADA_VACIA, precioRelampago: 199.99, envioMeli: 41 };
+    const a = calcularNumeros({ ...e, modelo: "A" }, 60, { tiktok: sinCreador });
+    const b = calcularNumeros({ ...e, modelo: "B" }, 60, { tiktok: conCreador });
+    expect(a.usado.tiktok.fuente).toBe("real");
+    expect(a.tiktokLives).toBeCloseTo(b.tiktokLives!, 6);
+    // Y el que no ha vendido en TikTok (lo de la cuenta) sale igual.
+    const general = tarifasGenerales({ A: { tiktok: sinCreador }, B: { tiktok: conCreador } });
+    const c = calcularNumeros({ ...e, modelo: "C" }, 60, { general });
+    expect(c.usado.tiktok.fuente).toBe("general");
+    expect(c.tiktokLives).toBeCloseTo(a.tiktokLives!, 6);
+  });
+
   it("Amazon y TikTok sin ventas del modelo usan lo que cobran en toda la cuenta", async () => {
     const { calcularNumeros, tarifasGenerales, ENTRADA_VACIA, FIJO_TIKTOK } = await import("./numeros");
     const general = tarifasGenerales({
@@ -345,13 +367,17 @@ describe("Números: el relámpago de aquí manda (8-nov-2026)", () => {
       },
       B: {
         amazon: { unidades: 300, precioPar: 300, comisionPct: 0.13, retencionPct: 0.05, fbaPar: 40, otrosPar: 0, netoPar: 0 },
-        tiktok: { pares: 300, precioPar: 100, pagoPar: 60, afiliadoPct: 0 },
+        tiktok: { pares: 300, precioPar: 100, pagoPar: 60, afiliadoPct: 0.1 },
         // poquitas ventas: no cuenta
       },
       C: { tiktok: { pares: 2, precioPar: 100, pagoPar: 10, afiliadoPct: 0 } },
     });
     expect(general.amazon!.pctTotal).toBeCloseTo((0.2 * 100 + 0.18 * 300) / 400, 9);
-    expect(general.tiktok!.pctTotal).toBeCloseTo(1 - ((130 + FIJO_TIKTOK) * 100 + (60 + FIJO_TIKTOK) * 300) / (200 * 100 + 100 * 300), 9);
+    // Se quitan los afiliados que hubo (10 % de los $30,000 de B) y se pone el fijo de 5.3 %.
+    expect(general.tiktok!.pctTotal).toBeCloseTo(
+      1 - ((130 + FIJO_TIKTOK) * 100 + (60 + FIJO_TIKTOK) * 300) / (200 * 100 + 100 * 300) - (0.1 * 100 * 300) / (200 * 100 + 100 * 300) + 0.053,
+      9,
+    );
     const r = calcularNumeros({ ...ENTRADA_VACIA, modelo: "N", precioRelampago: 300, envioMeli: 40 }, 100, { general });
     expect(r.usado.amazon).toMatchObject({ fuente: "general", pctTotal: general.amazon!.pctTotal, porPar: general.amazon!.porPar });
     expect(r.usado.tiktok).toEqual({ fuente: "general", pctTotal: general.tiktok!.pctTotal, fijo: FIJO_TIKTOK });

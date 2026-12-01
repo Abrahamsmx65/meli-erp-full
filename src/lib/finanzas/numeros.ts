@@ -29,6 +29,7 @@
  *   TikTok lives = (recibir + cargo fijo por par) / (1 − lo que TikTok se queda)
  * Sin ventas suficientes, la estimación de siempre, y se declara cuál se usó.
  */
+import { PARAMETROS_POR_OMISION } from "../tiktok/precios";
 
 export const PARAMETROS_NUMEROS = {
   comisionMeli: 0.15,
@@ -60,6 +61,26 @@ export const PARES_MINIMOS_REALES = 10;
 export const PARES_MINIMOS_AMAZON = 5;
 /** Cargo fijo de TikTok por par (sale aparte de lo que se queda en %). */
 export const FIJO_TIKTOK = 6;
+/**
+ * Afiliados de TikTok como fracción del precio: SIEMPRE el mismo para todos
+ * los modelos (dueño, 30-nov-2026: «que use siempre el 5.3 % de afiliados y
+ * lo demás lo tome según comisión, envío y retenciones»). GT217 y GT218 se
+ * venden igual en MELI y salían $14 aparte en TikTok porque los pares del
+ * GT218 se habían vendido casi sin creador: lo que TikTok se queda SIN
+ * afiliados es parejo (23.1–23.3 % en todos los modelos, verificado ese
+ * día); lo único que cambiaba el precio era quién lo vendió ese mes. Es el
+ * mismo número de Precios para TikTok.
+ */
+export const AFILIADO_TIKTOK = PARAMETROS_POR_OMISION.afiliadoPct / 100;
+
+/**
+ * Lo que TikTok se queda del precio (sin el cargo fijo por par): lo que de
+ * verdad cobró de comisión, envío y retenciones (pago real + afiliados reales
+ * de vuelta) más el afiliado fijo `AFILIADO_TIKTOK`.
+ */
+export function quedaTikTok(precioPar: number, pagoPar: number, afiliadoPct: number | null | undefined): number {
+  return 1 - (pagoPar + FIJO_TIKTOK) / precioPar - (afiliadoPct ?? 0) + AFILIADO_TIKTOK;
+}
 
 /** Pares mínimos vendidos AL PRECIO RELÁMPAGO para creerle al depósito real a ese precio. */
 export const PARES_MINIMOS_AL_PRECIO = 5;
@@ -90,6 +111,7 @@ export interface TarifasReales {
  */
 export interface TarifasGenerales {
   amazon: { pctTotal: number; retencionPct: number; porPar: number; unidades: number } | null;
+  /** `pctTotal` ya va con el afiliado fijo (`AFILIADO_TIKTOK`), no con los afiliados que hubo */
   tiktok: { pctTotal: number; pares: number } | null;
 }
 
@@ -113,7 +135,7 @@ export interface NumerosVivo {
 export function tarifasGenerales(porModelo: Record<string, TarifasReales>): TarifasGenerales {
   let aU = 0, aPct = 0, aRet = 0;
   const aPorPar: number[] = [];
-  let tPrecio = 0, tRecibe = 0, tPares = 0;
+  let tPrecio = 0, tRecibe = 0, tPares = 0, tAfiliado = 0;
   for (const r of Object.values(porModelo)) {
     const a = r.amazon;
     if (a && a.unidades >= PARES_MINIMOS_REALES && a.comisionPct != null) {
@@ -126,6 +148,7 @@ export function tarifasGenerales(porModelo: Record<string, TarifasReales>): Tari
     if (t && t.pares >= PARES_MINIMOS_REALES && t.precioPar != null && t.pagoPar != null && t.precioPar > 0) {
       tPrecio += t.precioPar * t.pares;
       tRecibe += (t.pagoPar + FIJO_TIKTOK) * t.pares;
+      tAfiliado += (t.afiliadoPct ?? 0) * t.precioPar * t.pares;
       tPares += t.pares;
     }
   }
@@ -133,7 +156,8 @@ export function tarifasGenerales(porModelo: Record<string, TarifasReales>): Tari
   const mediana = aPorPar.length ? aPorPar[Math.floor(aPorPar.length / 2)] : null;
   return {
     amazon: aU > 0 && mediana != null ? { pctTotal: aPct / aU, retencionPct: aRet / aU, porPar: mediana, unidades: aU } : null,
-    tiktok: tPares > 0 ? { pctTotal: 1 - tRecibe / tPrecio, pares: tPares } : null,
+    // Sin los afiliados que hubo y con el afiliado fijo: igual que por modelo (`quedaTikTok`).
+    tiktok: tPares > 0 ? { pctTotal: 1 - tRecibe / tPrecio - tAfiliado / tPrecio + AFILIADO_TIKTOK, pares: tPares } : null,
   };
 }
 
@@ -274,7 +298,7 @@ export function tasasUsadas(e: EntradaNumeros, reales?: TarifasReales | null, vi
   const t = reales?.tiktok;
   const tiktokReal = t != null && t.pares >= PARES_MINIMOS_REALES && t.precioPar != null && t.pagoPar != null && t.precioPar > 0;
   const tiktok = tiktokReal
-    ? { fuente: "real" as const, pctTotal: 1 - (t!.pagoPar! + FIJO_TIKTOK) / t!.precioPar!, fijo: FIJO_TIKTOK }
+    ? { fuente: "real" as const, pctTotal: quedaTikTok(t!.precioPar!, t!.pagoPar!, t!.afiliadoPct), fijo: FIJO_TIKTOK }
     : g?.tiktok
       ? { fuente: "general" as const, pctTotal: g.tiktok.pctTotal, fijo: FIJO_TIKTOK }
       : { fuente: "estimado" as const, pctTotal: e.tiktokComision, fijo: e.tiktokExtra };

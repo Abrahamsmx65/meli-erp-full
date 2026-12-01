@@ -3461,6 +3461,24 @@ guárdala numerada.
   era el 4 % fijo del 1-oct-2026): con él suben el relámpago normal, el live,
   la campaña, el precio del catálogo de creadores y el sugerido de las
   relámpagos (k pasa de 0.7295 a 0.7165, ~1.8 % más de precio).
+- **En Números el afiliado de TikTok es FIJO para todos los modelos**
+  (`AFILIADO_TIKTOK` = el 5.3 % de Precios para TikTok, `quedaTikTok`,
+  `tarifasGenerales` en `finanzas/numeros.ts`; migración 0167; dueño,
+  30-nov-2026: «GT217 y GT218 su envío cuesta lo mismo y se venden al mismo
+  relámpago pero me pones un precio muy diferente en TikTok», «que use siempre
+  el 5.3 % de afiliados y lo demás lo tome según comisión, envío y
+  retenciones»): lo que TikTok se queda = lo que cobró de verdad al modelo SIN
+  los afiliados que hubo (1 − (pago + $6) ÷ ingreso − afiliados reales) + 5.3 %.
+  El GT218 se había vendido casi sin creador (23.3 % + $6) y el GT217, sin
+  ventas, usaba el promedio de la cuenta (28.4 %): $14 de diferencia en el
+  live. Verificado ese día en los 30 modelos propios con ≥ 10 pares: sin
+  afiliados TikTok se queda 23.0–23.8 % (8 % servicio + 6 % comisión + 9.05 %
+  de retenciones), así que con el fijo todos quedan en 28.3–29.1 % + $6. Lo
+  «general» de la cuenta se arma igual. Y el RPC ya NO cuenta los pedidos de
+  vendedores externos (David y saldos, 4,725 pares en 30 días con nombres
+  como GT083 o «D»): entraban a lo general y como modelos del dueño. Cambiar
+  el 5.3 % es cambiar `PARAMETROS_POR_OMISION.afiliadoPct`: mueve las dos
+  pantallas.
 - **`publicidad_resumen_items` ya no ordena toda la historia** (migración 0165,
   índice `publicidad_diaria_cuenta_item_fecha_idx`): el correo de publicidad
   del 26-nov-2026 salió sin el calzado por «statement timeout»; sacaba el
@@ -4099,3 +4117,14 @@ código con el ERP ni con YAPANIZCEL. Léase `boletos/README.md`.
 toca el ERP: ni código, ni commits, ni explicaciones. Por eso `vitest.config.ts`
 y `tsconfig.json` de la raíz excluyen `boletos/`: sus pruebas y tipos se corren
 desde su propia carpeta con sus propias dependencias.
+
+- **El precio de una relámpago YA programada se cambia con POST, no con PUT**
+  (`cambiaPorPost` en `servicios/precios-modelos.ts`; 1-dic-2026, dueño:
+  «intenté actualizar precios de GT230 y el sistema me devuelve invalid
+  promotion type»): el GT230 tenía la relámpago `pending` a $219.99 y el
+  relámpago de Números bajó a $189.99; «Llevar precios» mandaba `PUT
+  /seller-promotions/items/{id}` con `promotion_type: LIGHTNING` y MELI
+  contesta 400 «Invalid promotion type» (reproducido ese día). Para LIGHTNING
+  inscrita se vuelve a mandar el POST de inscripción con su `offer_id`: MELI
+  conserva la misma oferta y le cambia el precio (visto el 20-oct-2026 con el
+  GT130). Las demás promociones siguen por PUT.

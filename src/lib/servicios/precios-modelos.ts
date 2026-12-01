@@ -279,7 +279,9 @@ export async function aplicarPrecios(
     }
     try {
       const ruta = `/seller-promotions/items/${r.itemId}?app_version=v2`;
-      if (r.accion === "cambiar") await cliente.put(ruta, cuerpo, { reintentos: 1 });
+      if (r.accion === "cambiar" && cambiaPorPost(r.tipo)) {
+        await cliente.post(ruta, r.offerId ? { ...cuerpo, offer_id: r.offerId } : cuerpo);
+      } else if (r.accion === "cambiar") await cliente.put(ruta, cuerpo, { reintentos: 1 });
       else await cliente.post(ruta, cuerpo);
       resultados.push({ donde, ok: true, detalle: `${r.accion === "cambiar" ? "cambiado" : "inscrito"} a $${r.nuevo.toFixed(2)}` });
     } catch (err) {
@@ -342,6 +344,16 @@ export async function aplicarPrecios(
   }
 
   return { revision, resultados };
+}
+
+/**
+ * El precio de una relámpago YA programada no se cambia con PUT: MELI contesta
+ * «Invalid promotion type» (GT230, 1-dic-2026). Se vuelve a mandar el POST de
+ * inscripción: MELI conserva la misma oferta y solo le cambia el precio
+ * (visto el 20-oct-2026 con el GT130).
+ */
+function cambiaPorPost(tipo: string): boolean {
+  return tipo.toUpperCase() === "LIGHTNING";
 }
 
 /**
