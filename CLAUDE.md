@@ -4117,3 +4117,14 @@ código con el ERP ni con YAPANIZCEL. Léase `boletos/README.md`.
 toca el ERP: ni código, ni commits, ni explicaciones. Por eso `vitest.config.ts`
 y `tsconfig.json` de la raíz excluyen `boletos/`: sus pruebas y tipos se corren
 desde su propia carpeta con sus propias dependencias.
+
+- **El precio de una relámpago YA programada se cambia con POST, no con PUT**
+  (`cambiaPorPost` en `servicios/precios-modelos.ts`; 1-dic-2026, dueño:
+  «intenté actualizar precios de GT230 y el sistema me devuelve invalid
+  promotion type»): el GT230 tenía la relámpago `pending` a $219.99 y el
+  relámpago de Números bajó a $189.99; «Llevar precios» mandaba `PUT
+  /seller-promotions/items/{id}` con `promotion_type: LIGHTNING` y MELI
+  contesta 400 «Invalid promotion type» (reproducido ese día). Para LIGHTNING
+  inscrita se vuelve a mandar el POST de inscripción con su `offer_id`: MELI
+  conserva la misma oferta y le cambia el precio (visto el 20-oct-2026 con el
+  GT130). Las demás promociones siguen por PUT.
