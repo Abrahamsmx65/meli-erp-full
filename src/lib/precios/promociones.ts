@@ -118,7 +118,9 @@ export function clasificarPromo(p: PromoMeli): ClasePromo | null {
   if (/buen\s*fin/.test(nombre)) return "buen_fin";
   // «Activa Tus Descuentos» es la oferta de todos los días del dueño
   // (14-oct-2026: «puedes hacer que lo tome»).
-  if (/todos\s*los\s*dias|activa\s*tus\s*descuentos/.test(nombre)) return "todos_los_dias";
+  // «Descuentos Navideños» es la misma oferta normal en diciembre (dueño,
+  // 1-dic-2026: «la promoción normal, la de todos los días, no ha cambiado»).
+  if (/todos\s*los\s*dias|activa\s*tus\s*descuentos|descuentos\s*naviden/.test(nombre)) return "todos_los_dias";
   return null;
 }
 
@@ -189,6 +191,13 @@ export function precioPropuestoAceptable(r: Pick<RenglonPromo, "nuevo" | "propue
 
 export const esPrecioNoCreible = (mensaje: string) => /CREDIBILITY|not credible/i.test(mensaje);
 export const esErrorDePares = (mensaje: string) => /stock must be/i.test(mensaje);
+/** El MÁXIMO de pares que MELI dice aceptar («Stock must be between 5 and 53»). */
+export function maximoDePares(mensaje: string): number | null {
+  const m = /stock must be between\s+(\d+)\s+and\s+(\d+)/i.exec(mensaje);
+  const n = m ? Number(m[2]) : NaN;
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+export const esSinCandidatas = (mensaje: string) => /no candidates found/i.test(mensaje);
 
 const igualPrecio = (a: number | null, b: number | null) =>
   a != null && b != null && Math.round(a * 100) === Math.round(b * 100);

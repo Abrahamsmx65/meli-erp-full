@@ -197,3 +197,12 @@ describe("guardia de ofertas", () => {
     expect(incumplePrecio(of({ type: "DOD", price: 100 }), { relampago: null, normal: null })).toBeNull();
   });
 });
+
+it("lee el máximo de pares del rechazo de MELI y reconoce Descuentos Navideños", async () => {
+  const m = await import("./promociones");
+  expect(m.maximoDePares("Stock must be between 5 and 53 (inclusive)")).toBe(53);
+  expect(m.maximoDePares("otra cosa")).toBeNull();
+  expect(m.esSinCandidatas("No candidates found for item")).toBe(true);
+  expect(m.clasificarPromo({ type: "DEAL", name: "Descuentos Navideños" })).toBe("todos_los_dias");
+  expect(m.clasificarPromo({ type: "SMART", name: "Descuentos Navideños" })).toBeNull();
+});

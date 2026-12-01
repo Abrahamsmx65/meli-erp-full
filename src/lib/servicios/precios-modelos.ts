@@ -22,6 +22,8 @@ import {
   ofertaAmazon,
   precioMinimoAmazon,
   stockParaRelampago,
+  maximoDePares,
+  esSinCandidatas,
   precioPropuestoAceptable,
   esPrecioNoCreible,
   esErrorDePares,
@@ -280,7 +282,9 @@ export async function aplicarPrecios(
     try {
       const ruta = `/seller-promotions/items/${r.itemId}?app_version=v2`;
       if (r.accion === "cambiar" && cambiaPorPost(r.tipo)) {
-        await cliente.post(ruta, r.offerId ? { ...cuerpo, offer_id: r.offerId } : cuerpo);
+        const hecho = await cambiarRelampago(cliente, r);
+        resultados.push({ donde, ok: hecho.ok, detalle: hecho.detalle });
+        continue;
       } else if (r.accion === "cambiar") await cliente.put(ruta, cuerpo, { reintentos: 1 });
       else await cliente.post(ruta, cuerpo);
       resultados.push({ donde, ok: true, detalle: `${r.accion === "cambiar" ? "cambiado" : "inscrito"} a $${r.nuevo.toFixed(2)}` });
@@ -357,6 +361,28 @@ function cambiaPorPost(tipo: string): boolean {
 }
 
 /**
+ * Cambia el precio de una relámpago ya inscrita: POST con el MÁXIMO de pares
+ * que MELI acepte (dueño, 1-dic-2026: «que siempre sea el máximo de stock»).
+ * Si MELI dice que no hay propuesta («No candidates found») y la relámpago
+ * aún no empieza, se quita y se vuelve a inscribir al precio nuevo.
+ */
+async function cambiarRelampago(cliente: MeliClient, r: RenglonPromo): Promise<{ ok: boolean; detalle: string }> {
+  const primero = await inscribirRelampagoA(cliente, r, [null], r.nuevo as number);
+  if (primero.ok) return { ok: true, detalle: primero.detalle.replace("inscrita", "cambiada") };
+  const programada = ["pending", "programmed"].includes(r.estado.toLowerCase());
+  if (!esSinCandidatas(primero.detalle) || !programada || !r.offerId) return primero;
+  const q = new URLSearchParams({ app_version: "v2", promotion_type: r.tipo, promotion_id: r.promoId ?? "", offer_id: r.offerId });
+  try {
+    await cliente.borrar(`/seller-promotions/items/${r.itemId}?${q.toString()}`);
+  } catch (err) {
+    return { ok: false, detalle: `MELI no deja cambiarla ni quitarla: ${mensajeMeli(err)}` };
+  }
+  const otra = await inscribirRelampagoA(cliente, { ...r, offerId: null }, [null], r.nuevo as number);
+  if (otra.ok) return { ok: true, detalle: `quitada y vuelta a inscribir: ${otra.detalle}` };
+  return { ok: false, detalle: `se quitó la de $${(r.actual ?? 0).toFixed(2)} y MELI no la volvió a inscribir: ${otra.detalle}` };
+}
+
+/**
  * Inscribe un relámpago probando los pares en orden (`stockParaRelampago`):
  * si MELI rechaza un número, se prueba el siguiente; regresa el mensaje del
  * último rechazo si ninguno entra.
@@ -395,7 +421,11 @@ async function inscribirRelampagoA(
     ultimo = m;
     if (!motivo && !esErrorDePares(m)) motivo = m;
   };
-  for (const stock of intentos) {
+  // La lista crece: si MELI contesta «Stock must be between 5 and 53», el
+  // siguiente intento es ese máximo.
+  const cola = [...intentos];
+  for (let i = 0; i < cola.length && i < 6; i++) {
+    const stock = cola[i];
     // `null` = sin `stock`: la propuesta con fecha del asesor entra con todo
     // el inventario; con `stock` MELI inscribe la genérica (ver `stockParaRelampago`).
     const cuerpo: Record<string, unknown> = { promotion_id: r.promoId, promotion_type: r.tipo, deal_price: precio };
@@ -417,6 +447,8 @@ async function inscribirRelampagoA(
           anotar(mensajeMeli(err2));
         }
       }
+      const tope = maximoDePares(ultimo);
+      if (tope != null && !cola.includes(tope)) cola.splice(i + 1, 0, tope);
       // Un rechazo por precio no cambia con otros pares: no se insiste.
       if (esPrecioNoCreible(ultimo)) break;
     }

@@ -4128,3 +4128,15 @@ desde su propia carpeta con sus propias dependencias.
   inscrita se vuelve a mandar el POST de inscripción con su `offer_id`: MELI
   conserva la misma oferta y le cambia el precio (visto el 20-oct-2026 con el
   GT130). Las demás promociones siguen por PUT.
+  **Y con el MÁXIMO de pares** (`cambiarRelampago`, `maximoDePares`,
+  `esSinCandidatas`; dueño, mismo día: «que siempre sea el máximo de stock»):
+  al POST sin `stock` MELI contestó «Stock must be between 5 and 53» en casi
+  todas las publicaciones del GT230; ahora, cuando MELI contesta ese rango (al
+  cambiar o al inscribir), el siguiente intento va con su máximo. Si contesta
+  «No candidates found for item» y la relámpago aún no empieza, se quita
+  (DELETE con su `offer_id`) y se vuelve a inscribir al precio nuevo; si MELI
+  no la vuelve a tomar se dice, y el cron de relámpagos la reintenta.
+  **«Descuentos Navideños» (DEAL) es la oferta de TODOS LOS DÍAS**
+  (`clasificarPromo`; dueño: «la promoción normal, la de todos los días, no
+  ha cambiado»): salía «no se toca» a $230.99; ahora va al PV normal a .99,
+  en «Llevar precios» y en el cron de las 8:00. Las SMART del mismo nombre no.
