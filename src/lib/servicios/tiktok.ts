@@ -297,28 +297,37 @@ async function procesarPedidos(
 ): Promise<{ salidas: number; devoluciones: number; sinAmarre: number }> {
   if (!pedidos.length) return { salidas: 0, devoluciones: 0, sinAmarre: 0 };
 
-  await admin.from("tiktok_ordenes").upsert(
-    pedidos.map((p) => ({
-      account_id: accountId,
-      order_id: p.orderId,
-      estado: p.estado,
-      fecha_creacion: p.creadoEn,
-      fecha_actualizacion: p.actualizadoEn,
-      fecha_envio: p.enviadoEn,
-      total: p.total,
-      moneda: p.moneda,
-      paqueteria: p.paqueteria,
-      guia: p.guia,
-      shipping_type: p.shippingType,
-      paquetes: p.paquetes,
-      es_muestra: p.esMuestra,
-      detalle: { destinatario: p.destinatario },
-      vence_confirmar_en: p.venceConfirmarEn,
-      plazos: tienePlazos(p.plazos) ? p.plazos : null,
-      sincronizado_en: new Date().toISOString(),
-    })),
-    { onConflict: "account_id,order_id" },
-  );
+  // Los PLAZOS solo se escriben cuando TikTok los trae: una lectura que
+  // venga sin ellos (un pedido recién creado, una respuesta corta) no borra
+  // el plazo que ya se tenía. Por eso van en dos upserts.
+  const filaDe = (p: PedidoTikTok) => ({
+    account_id: accountId,
+    order_id: p.orderId,
+    estado: p.estado,
+    fecha_creacion: p.creadoEn,
+    fecha_actualizacion: p.actualizadoEn,
+    fecha_envio: p.enviadoEn,
+    total: p.total,
+    moneda: p.moneda,
+    paqueteria: p.paqueteria,
+    guia: p.guia,
+    shipping_type: p.shippingType,
+    paquetes: p.paquetes,
+    es_muestra: p.esMuestra,
+    detalle: { destinatario: p.destinatario },
+    sincronizado_en: new Date().toISOString(),
+  });
+  const conPlazos = pedidos.filter((p) => tienePlazos(p.plazos));
+  const sinPlazos = pedidos.filter((p) => !tienePlazos(p.plazos));
+  if (conPlazos.length) {
+    await admin.from("tiktok_ordenes").upsert(
+      conPlazos.map((p) => ({ ...filaDe(p), vence_confirmar_en: p.venceConfirmarEn, plazos: p.plazos })),
+      { onConflict: "account_id,order_id" },
+    );
+  }
+  if (sinPlazos.length) {
+    await admin.from("tiktok_ordenes").upsert(sinPlazos.map(filaDe), { onConflict: "account_id,order_id" });
+  }
 
   const renglones: RenglonPedido[] = [];
   const filasItems: any[] = [];
@@ -417,8 +426,8 @@ async function conCandadoTikTok<T>(
  * pedidos recientes, no solo el que avisó; si no, el apartado va corto y
  * el número que se publica es más alto que el real.
  */
-/** Cuántos pendientes sin plazo se releen por corrida (TikTok contesta ~1 s por 50). */
-const RELEER_SIN_PLAZO_POR_CORRIDA = 300;
+/** Cuántos pendientes sin plazo se releen por corrida (TikTok contesta ~1 s por 50: ~20 s). */
+const RELEER_SIN_PLAZO_POR_CORRIDA = 1000;
 
 /**
  * Vuelve a leer en TikTok los pedidos SIN corte que todavía no tienen su
@@ -440,7 +449,10 @@ async function releerPendientesSinPlazo(
     .is("corte_id", null)
     .is("vence_confirmar_en", null)
     .in("estado", ["AWAITING_SHIPMENT", "PARTIALLY_SHIPPING", "AWAITING_COLLECTION"])
-    .order("fecha_creacion", { ascending: true })
+    // El que lleva más tiempo sin releerse primero: así se recorren todos
+    // y uno al que TikTok aún no le pone plazo no se vuelve a pedir cada
+    // corrida mientras haya otros sin leer.
+    .order("sincronizado_en", { ascending: true, nullsFirst: true })
     .limit(RELEER_SIN_PLAZO_POR_CORRIDA);
   if (error) throw new Error(error.message);
   const ids = (data ?? []).map((r: any) => String(r.order_id));
