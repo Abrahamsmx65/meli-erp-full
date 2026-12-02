@@ -1108,9 +1108,15 @@ guárdala numerada.
   dueño, 2-dic-2026: «para poder tener esa info a la mano; luego te voy a
   pedir que me hagas cortes acorde a eso»): el dato viene en el mismo detalle
   de pedido que el sync ya baja, en segundos UNIX. Los pendientes de antes
-  se RELEEN por id en cada corrida completa (`releerPendientesSinPlazo`, 300
-  por corrida, los más viejos primero) hasta que todos traigan plazo; lo que
-  TikTok trae sin plazo se queda «sin plazo leído» y se avisa. Los cortes
+  se RELEEN por id en cada corrida completa (`releerPendientesSinPlazo`, 1,000
+  por corrida, el que lleva más tiempo sin releerse primero) hasta que todos
+  traigan plazo; lo que TikTok trae sin plazo se queda «sin plazo leído» y
+  se avisa. TikTok lo manda en TODOS los pedidos leídos por id (6 corridas
+  de 300 la noche del 1-dic-2026, 1,797 de 1,797 con plazo); la primera
+  versión leía 300 por corrida y el dueño vio «275 sin plazo leído» a las
+  dos horas del despliegue. Y el plazo solo se ESCRIBE cuando TikTok lo
+  trae (dos upserts en `procesarPedidos`): una lectura sin plazos no borra
+  el guardado. Los cortes
   siguen tomando lo más viejo primero: cortar por vencimiento queda para
   cuando el dueño lo pida (`ordenarPorVencimiento` ya está).
   **Un corte por modelo se UNE al de hoy del mismo modelo aunque no haya
