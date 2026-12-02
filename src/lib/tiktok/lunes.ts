@@ -27,6 +27,8 @@ export interface PendienteConFecha {
   creadoEn?: string | null;
   /** muestra gratis (`tiktok_ordenes.es_muestra`): entra al corte de MUESTRAS; en uno normal va revuelta */
   esMuestra?: boolean;
+  /** hasta cuándo hay que confirmar el envío según TikTok (`vence_confirmar_en`, ISO); null si no se ha leído */
+  venceConfirmarEn?: string | null;
 }
 
 export interface Tandas<T> {

@@ -1096,6 +1096,23 @@ guárdala numerada.
   enseña cuántos pedidos y pares están fuera por eso, y «liberar» (con
   confirmación) los mete al siguiente corte. Ese día se retuvo GT148 por
   SQL con 292 pedidos (347 pares) ya acumulados.
+  **PLAZOS DE TIKTOK: hasta cuándo CONFIRMAR cada pedido** (`tiktok/plazos.ts`
+  puro con pruebas: `plazosDePedido`, `resumirPlazos`, `ordenarPorVencimiento`;
+  `PedidoTikTok.venceConfirmarEn` / `plazos` de `normalizarPedido`;
+  `tiktok_ordenes.vence_confirmar_en` (= `rts_sla_time`, «ready to ship») y
+  `plazos` jsonb (recolección `tts_sla_time`, entrega, corte de recolección,
+  despacho rápido), migración 0167; `PendienteConFecha.venceConfirmarEn`;
+  bloque «Plazo de TikTok para confirmar» en Despacho con vencidos, vencen
+  hoy, mañana, después, sin plazo y el siguiente; sonda de solo lectura
+  `/api/tiktok/diagnostico/pedido?order=…` con el pedido crudo y sus plazos;
+  dueño, 2-dic-2026: «para poder tener esa info a la mano; luego te voy a
+  pedir que me hagas cortes acorde a eso»): el dato viene en el mismo detalle
+  de pedido que el sync ya baja, en segundos UNIX. Los pendientes de antes
+  se RELEEN por id en cada corrida completa (`releerPendientesSinPlazo`, 300
+  por corrida, los más viejos primero) hasta que todos traigan plazo; lo que
+  TikTok trae sin plazo se queda «sin plazo leído» y se avisa. Los cortes
+  siguen tomando lo más viejo primero: cortar por vencimiento queda para
+  cuando el dueño lo pida (`ordenarPorVencimiento` ya está).
   **Un corte por modelo se UNE al de hoy del mismo modelo aunque no haya
   nada «por tiempo»** (`corteQueContinua({ sinExigirTiempo })`,
   `hacerCorte({ unirAlDeHoy })`; dueño, 5-oct-2026: el #51 «solo GT114» de

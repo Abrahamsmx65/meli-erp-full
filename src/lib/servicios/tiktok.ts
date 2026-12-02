@@ -15,6 +15,7 @@
  * El paso 5 es el que hace que esto sirva: sin él el kardex sería un cuaderno
  * bonito y las publicaciones seguirían vendiendo pares que ya no existen.
  */
+import { tienePlazos } from "../tiktok/plazos";
 import { adquirirCandado, liberarCandado, porTandas, traerRpcTodoOLanzar, traerTodo, type DB } from "../datos/repos";
 import { configuracionIndusther, sincronizarInventarioIndusther } from "./industher";
 import { estanteDeSku, leerEstanteTikTok, sincronizarSaldoDesdeBodega, type ResultadoBodegaTikTok } from "./tiktok-bodega";
@@ -312,6 +313,8 @@ async function procesarPedidos(
       paquetes: p.paquetes,
       es_muestra: p.esMuestra,
       detalle: { destinatario: p.destinatario },
+      vence_confirmar_en: p.venceConfirmarEn,
+      plazos: tienePlazos(p.plazos) ? p.plazos : null,
       sincronizado_en: new Date().toISOString(),
     })),
     { onConflict: "account_id,order_id" },
@@ -414,6 +417,42 @@ async function conCandadoTikTok<T>(
  * pedidos recientes, no solo el que avisó; si no, el apartado va corto y
  * el número que se publica es más alto que el real.
  */
+/** Cuántos pendientes sin plazo se releen por corrida (TikTok contesta ~1 s por 50). */
+const RELEER_SIN_PLAZO_POR_CORRIDA = 300;
+
+/**
+ * Vuelve a leer en TikTok los pedidos SIN corte que todavía no tienen su
+ * plazo de confirmación (`vence_confirmar_en`): los de antes de que se
+ * guardara el dato. Solo pedidos por despachar; un pedido que TikTok trae
+ * sin plazo se queda sin él y se vuelve a intentar en la siguiente corrida
+ * (son pocos y la lectura es barata).
+ */
+async function releerPendientesSinPlazo(
+  admin: any,
+  accountId: string,
+  cliente: Cliente,
+  amarrar: (s: string | null) => { skuInterno: string | null },
+): Promise<{ releidos: number; conPlazo: number; avisos: string[] }> {
+  const { data, error } = await admin
+    .from("tiktok_ordenes")
+    .select("order_id")
+    .eq("account_id", accountId)
+    .is("corte_id", null)
+    .is("vence_confirmar_en", null)
+    .in("estado", ["AWAITING_SHIPMENT", "PARTIALLY_SHIPPING", "AWAITING_COLLECTION"])
+    .order("fecha_creacion", { ascending: true })
+    .limit(RELEER_SIN_PLAZO_POR_CORRIDA);
+  if (error) throw new Error(error.message);
+  const ids = (data ?? []).map((r: any) => String(r.order_id));
+  if (!ids.length) return { releidos: 0, conPlazo: 0, avisos: [] };
+  const pedidos = await pedidosPorId(cliente, ids);
+  await procesarPedidos(admin, accountId, pedidos, amarrar);
+  const conPlazo = pedidos.filter((p) => p.venceConfirmarEn).length;
+  const avisos: string[] = [];
+  if (pedidos.length && !conPlazo) avisos.push(`Plazos: TikTok no trajo plazo de confirmación en ${pedidos.length} pedidos releídos.`);
+  return { releidos: pedidos.length, conPlazo, avisos };
+}
+
 async function leerVentanaDePedidos(
   admin: any,
   accountId: string,
@@ -694,6 +733,17 @@ async function sincronizarTikTokSinCandado(
 
   const procesado = await procesarPedidos(admin, accountId, pedidos, amarrar);
   const { salidas, devoluciones, sinAmarre } = procesado;
+
+  // ---- 2b. Pendientes sin PLAZO leído ----------------------------------
+  // Los pedidos de antes del 2-dic-2026 (y cualquiera que entró sin el
+  // dato) se releen por id, de los más viejos primero, hasta que todos los
+  // pendientes de corte traigan su plazo de confirmación.
+  if (!opciones.soloPedidos) try {
+    const releidos = await releerPendientesSinPlazo(admin, accountId, cliente, amarrar);
+    if (releidos.avisos.length) avisos.push(...releidos.avisos);
+  } catch (err) {
+    avisos.push(`Plazos: ${(err as Error).message}`);
+  }
 
   // Las ventas por día se rehacen en CADA corrida, traiga o no pedidos: si
   // solo se rehicieran con pedidos nuevos, una corrección (como la del día

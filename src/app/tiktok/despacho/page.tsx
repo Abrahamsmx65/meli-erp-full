@@ -1,5 +1,6 @@
 import { clienteServidor } from "@/lib/supabase/server";
 import { contarMuestras } from "@/lib/tiktok/corte-modelos";
+import { resumirPlazos } from "@/lib/tiktok/plazos";
 import { cuentaActiva } from "@/lib/datos/repos";
 import { avanceDeCortes, pendientesDeCorte, pendientesPartidos, tiemposDeCortes, pendientesPorModeloDeCuenta } from "@/lib/servicios/tiktok-despacho";
 import { rolDeSesion } from "@/lib/acceso/roles";
@@ -142,6 +143,7 @@ export default async function Despacho({ searchParams }: { searchParams: Promise
       <DespachoTikTok
         pendientes={pendientes.length}
         muestrasPendientes={contarMuestras(pendientes)}
+        plazos={resumirPlazos(pendientes)}
         cortes={cortes}
         porModelo={porModelo}
         vendedor={vendedor}

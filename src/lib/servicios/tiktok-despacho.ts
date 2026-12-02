@@ -358,7 +358,7 @@ export async function pendientesPartidos(
   accountId: string,
   vendedor: string | null = null,
 ): Promise<{ pendientes: PendienteConFecha[]; retenidos: ResumenRetenidos }> {
-  const filas = await traerTodo<any>(db, "tiktok_ordenes", "order_id, estado, corte_id, fecha_creacion, es_muestra", (q) =>
+  const filas = await traerTodo<any>(db, "tiktok_ordenes", "order_id, estado, corte_id, fecha_creacion, es_muestra, vence_confirmar_en", (q) =>
     q.eq("account_id", accountId).is("corte_id", null),
   );
   // Lo más viejo primero: si el corte se queda sin tiempo, lo que sobra es
@@ -366,7 +366,7 @@ export async function pendientesPartidos(
   const todos = ordenarPorAntiguedad(
     (filas ?? [])
       .filter((o: any) => ESTADOS_DESPACHABLES.has(String(o.estado).toUpperCase()))
-      .map((o: any) => ({ orderId: o.order_id, estado: o.estado, creadoEn: o.fecha_creacion ?? null, esMuestra: o.es_muestra === true })),
+      .map((o: any) => ({ orderId: o.order_id, estado: o.estado, creadoEn: o.fecha_creacion ?? null, esMuestra: o.es_muestra === true, venceConfirmarEn: o.vence_confirmar_en ?? null })),
   );
   const [externos, retenidosLista] = await Promise.all([skusExternos(db, accountId), modelosRetenidos(db, accountId)]);
   const sinRetenidos: ResumenRetenidos = { modelos: retenidosLista, pedidos: 0, pares: 0, porModelo: retenidosLista.map((m) => ({ modelo: m, pedidos: 0, pares: 0 })) };
