@@ -3,6 +3,8 @@ import { periodoActual, periodoAnterior, validarPeriodo } from "@/lib/servicios/
 import { leerConsolidadoGuardado, leerMismosDiasGuardado, obtenerConsolidado } from "@/lib/servicios/consolidado-cargar";
 import { compararMeses } from "@/lib/servicios/consolidado-comparar";
 import { pdfDelConsolidado } from "@/lib/servicios/consolidado-pdf";
+import { informeInversionistas } from "@/lib/servicios/consolidado-inversionistas";
+import { fotosParaInforme } from "@/lib/servicios/fotos-informe";
 import { fechaMx } from "@/lib/servicios/ventas-monitor";
 import { respuestaPdf, sesionYCuenta } from "@/app/api/ventas/_comun";
 
@@ -23,7 +25,8 @@ export async function GET(req: Request) {
       leerMismosDiasGuardado(s.supabase, s.cuenta, periodo).catch(() => null),
     ]);
     const comparacion = anterior ? compararMeses(cns, anterior, fechaMx(0), mismosDias) : null;
-    return respuestaPdf(await pdfDelConsolidado(cns, { comparacion, preliminar: true }), `estado-de-resultados-${periodo}-vista-previa.pdf`, descargar);
+    const fotos = await fotosParaInforme(s.supabase, s.cuenta.id, informeInversionistas(cns).calzado.top.map((m) => m.modelo));
+    return respuestaPdf(await pdfDelConsolidado(cns, { comparacion, preliminar: true, fotos }), `estado-de-resultados-${periodo}-vista-previa.pdf`, descargar);
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }

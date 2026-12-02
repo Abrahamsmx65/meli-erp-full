@@ -486,8 +486,24 @@ export interface CorteGeneralGuardado {
   exacto: boolean;
 }
 
+/**
+ * Un corte NUNCA se guarda con un canal caído (2-dic-2026: el corte de
+ * noviembre se hizo mientras el fondo recalculaba, Calzado y Fundas de MELI
+ * pasaron del statement_timeout y el informe salió solo con Amazon y TikTok).
+ * Se reintenta una vez; si sigue cayéndose, no se guarda nada y se dice.
+ */
+async function consolidadoCompleto(db: DB, cuenta: Cuenta, periodo: string): Promise<Consolidado> {
+  for (let intento = 1; ; intento++) {
+    const caidos: string[] = [];
+    const cns = await cargarConsolidado(db, cuenta, periodo, { alFallarCanal: (canal, motivo) => caidos.push(`${canal} (${motivo})`) });
+    if (!caidos.length) return cns;
+    if (intento >= 2) throw new Error(`No se hizo el corte: ${caidos.join("; ")} no respondió. Vuelve a intentarlo en unos minutos.`);
+    await new Promise((ok) => setTimeout(ok, 10_000));
+  }
+}
+
 export async function hacerCorteGeneral(db: DB, cuenta: Cuenta, periodo: string, creadoPor: string | null): Promise<{ id: number; consolidado: Consolidado }> {
-  const consolidado = await cargarConsolidado(db, cuenta, periodo);
+  const consolidado = await consolidadoCompleto(db, cuenta, periodo);
   // El recién calculado también refresca el caché de la página, para que el
   // corte se vea al instante y no hasta que caduque la ventana de 10 min.
   try {
