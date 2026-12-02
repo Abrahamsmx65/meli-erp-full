@@ -6,7 +6,10 @@ import { dispararPendientes } from "@/lib/servicios/disparar-pendientes";
 import { origenDeLaApp } from "@/lib/servicios/origen-app";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 300;
+// Igual que el cron diario (/api/cron/sync): la sincronización completa tarda
+// ~10 minutos. Con 300 s el botón «Sincronizar con MELI» se cortaba siempre a
+// medio camino (Vercel Runtime Timeout, 30-nov) sin llegar a guardar el catálogo.
+export const maxDuration = 800;
 
 export async function POST(req: NextRequest) {
   const supabase = await clienteServidor();

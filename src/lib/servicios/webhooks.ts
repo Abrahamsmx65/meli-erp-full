@@ -13,7 +13,7 @@ import { MeliClient } from "../meli/client";
 import { camposLiquidacionMeli, netoVigente, type PagoMercadoPago } from "../meli/pagos";
 import { CacheTarifas, leerPagoReal, resumirOrdenConMeli } from "../meli/pagos-api";
 import { contextoDeOrden, recortarOrden, type OrdenMeliCruda } from "../meli/orden";
-import { detallarItems, dedupePorSku, esEnTransito, claveItem } from "../meli/sync";
+import { detallarItems, dedupePorSku, esEnTransito, claveItem, nuevoDiagnostico } from "../meli/sync";
 import { aISO } from "../engine/fechas";
 import { desglosarSku, guardarVentasDiarias, renombresDePublicacion } from "./sync";
 import { invalidar } from "./cache";
@@ -956,7 +956,23 @@ export async function procesarItem(
   const itemId = resource.split("/").filter(Boolean).pop();
   if (!itemId) return false;
 
-  const filas = dedupePorSku(await detallarItems(cliente, [itemId]));
+  // Si MELI no dejó leer la publicación (lote caído, 429 en el user
+  // product que trae el SKU, o se acabó el tiempo), NO se da por procesado:
+  // se lanza para que el aviso quede pendiente con su error y se reintente
+  // en el siguiente latido (hasta 4 intentos). Antes se devolvía `false` y el
+  // aviso se marcaba como hecho sin tocar el SKU: así se perdieron códigos
+  // Full y renombres (GT361/GT363 el 19-nov, GT377 el 30-nov, GT384 el
+  // 2-dic, todos en ráfagas de avisos).
+  const diag = nuevoDiagnostico();
+  const filas = dedupePorSku(
+    await detallarItems(cliente, [itemId], { diag, limiteUserProductsMs: 20_000 }),
+  );
+  const fallas = falloDeLectura(diag);
+  if (fallas) {
+    // Antes del upsert y del apagado de renombres: con una lectura a medias
+    // se apagaría un SKU vigente que solo no se alcanzó a resolver.
+    throw new Error(`No se pudo leer ${itemId} completo en MELI (${fallas}); se reintenta.`);
+  }
   if (!filas.length) return false;
 
   const ahora = new Date().toISOString();
@@ -1004,4 +1020,17 @@ export async function procesarItem(
   }
 
   return true;
+}
+
+/**
+ * Resume lo que impidió leer completa una publicación, o `null` si la lectura
+ * salió entera. Una variante que MELI devolvió genuinamente sin SKU no cuenta:
+ * eso no se arregla reintentando (lo atiende el proceso de pendientes).
+ */
+export function falloDeLectura(diag: ReturnType<typeof nuevoDiagnostico>): string | null {
+  const partes: string[] = [];
+  if (diag.lotesFallidos) partes.push(`${diag.lotesFallidos} lote(s) sin respuesta`);
+  if (diag.userProductsFallidos) partes.push(`${diag.userProductsFallidos} user product(s) con error`);
+  if (diag.userProductsPendientes) partes.push(`${diag.userProductsPendientes} user product(s) sin tiempo`);
+  return partes.length ? partes.join(", ") : null;
 }
