@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Eye, FileText, PackageX, PauseCircle, Printer, RefreshCw, ScanLine, Scissors, ShieldCheck } from "lucide-react";
+import { Clock, Eye, FileText, PackageX, PauseCircle, Printer, RefreshCw, ScanLine, Scissors, ShieldCheck } from "lucide-react";
 import { agruparErrores } from "@/lib/tiktok/despacho";
 import { contarSinTiempo, hayQueSeguir } from "@/lib/tiktok/lunes";
 import { avanceDeTomos, tomosDeCorte } from "@/lib/tiktok/despacho";
 import { etiquetaDeModelos, normalizarModelos, type PendientesPorModelo, type ResumenRetenidos } from "@/lib/tiktok/corte-modelos";
 import { textoTiempoPreparacion } from "@/lib/tiktok/tiempo-preparacion";
+import type { ResumenPlazos } from "@/lib/tiktok/plazos";
 import { cierresDeRondas, revisarSimulacion, type CierreDeCorte, type ModoCorte } from "@/lib/tiktok/revision-corte";
 import { Aviso, Seccion } from "@/components/ui/pagina";
 import { confirmar } from "@/components/ui/confirmar";
@@ -92,9 +93,17 @@ function cuando(iso: string): string {
  * lista de empaque, en el mismo orden y con los mismos números, y se
  * reimprimen cuantas veces haga falta.
  */
+/** Una fecha ISO como «mié 2 dic, 18:00» en hora de México. */
+function fechaMx(iso: string): string {
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return iso;
+  return d.toLocaleString("es-MX", { timeZone: "America/Mexico_City", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
 export function DespachoTikTok({
   pendientes,
   muestrasPendientes = 0,
+  plazos = null,
   cortes,
   porModelo,
   vendedor = null,
@@ -104,6 +113,8 @@ export function DespachoTikTok({
   pendientes: number;
   /** cuántos pendientes son muestras gratis (el botón «Corte muestras» lo enseña) */
   muestrasPendientes?: number;
+  /** los PLAZOS de TikTok para confirmar el envío de los pendientes (vencidos, hoy, mañana…) */
+  plazos?: ResumenPlazos | null;
   cortes: CorteResumen[];
   porModelo: PendientesPorModelo;
   /** de quién es este despacho: null = el dueño; 'david' = el vendedor externo (viaja en cada corte y simulación) */
@@ -840,6 +851,36 @@ export function DespachoTikTok({
                     </div>
                   </>
                 )}
+            </div>
+          ) : null}
+          {plazos && pendientes ? (
+            <div className="hairline border-t p-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <Clock size={14} className="texto-2" />
+                <span className="font-semibold">Plazo de TikTok para confirmar</span>
+                {plazos.vencidos ? (
+                  <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "var(--critico-suave)", color: "var(--critico-texto)" }}>
+                    {plazos.vencidos} ya vencidos
+                  </span>
+                ) : null}
+                {plazos.vencenHoy ? (
+                  <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "var(--alerta-suave)", color: "var(--alerta-texto)" }}>
+                    {plazos.vencenHoy} vencen hoy
+                  </span>
+                ) : null}
+                {plazos.vencenManana ? <span className="texto-2">{plazos.vencenManana} vencen mañana</span> : null}
+                {plazos.despues ? <span className="texto-2">{plazos.despues} después</span> : null}
+                {plazos.sinPlazo ? (
+                  <span className="texto-tenue" title="TikTok todavía no dio el plazo o el ERP no lo ha releído; se completa en la siguiente sincronización">
+                    {plazos.sinPlazo} sin plazo leído
+                  </span>
+                ) : null}
+                {plazos.proximo ? (
+                  <span className="texto-2">
+                    · el siguiente vence {fechaMx(plazos.proximo)}
+                  </span>
+                ) : null}
+              </div>
             </div>
           ) : null}
           {puedeRetener || retenidos?.modelos.length ? (

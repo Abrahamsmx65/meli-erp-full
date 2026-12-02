@@ -11,6 +11,7 @@ import {
   listaDeTransacciones,
   type TransaccionesPedido,
 } from "./liquidacion";
+import { plazosDePedido, type PlazosTikTok } from "./plazos";
 
 // ---------------------------------------------------------------------------
 // Autorización
@@ -296,6 +297,10 @@ export interface PedidoTikTok {
   paquetes: PaqueteTikTok[];
   destinatario: string | null;
   renglones: RenglonTikTok[];
+  /** hasta cuándo hay que CONFIRMAR el envío (`rts_sla_time`), ISO; null si TikTok no lo manda */
+  venceConfirmarEn: string | null;
+  /** los demás plazos del pedido (recolección, entrega…), ver `tiktok/plazos.ts` */
+  plazos: PlazosTikTok;
 }
 
 function iso(segundos: unknown): string | null {
@@ -323,6 +328,10 @@ export function normalizarPedido(o: any): PedidoTikTok {
     id: String(p.id),
     estado: p.status ?? null,
   }));
+
+  // Los PLAZOS de TikTok (dueño, 2-dic-2026): hasta cuándo confirmar el
+  // envío y los demás, para tenerlos a la mano y cortar por vencimiento.
+  const plazos = plazosDePedido(o);
 
   const dest = o.recipient_address;
   const destinatario = dest
@@ -358,6 +367,8 @@ export function normalizarPedido(o: any): PedidoTikTok {
     paquetes,
     destinatario: destinatario || null,
     renglones,
+    venceConfirmarEn: plazos.confirmar,
+    plazos,
   };
 }
 

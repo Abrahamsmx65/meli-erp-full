@@ -170,10 +170,16 @@ describe("normalizarPedido: lo que hace falta para enviar desde el ERP", () => {
       packages: [{ id: "pk1", status: "TO_FULFILL" }],
       recipient_address: { name: "Ana", district_info: [{ address_name: "CDMX" }, { address_name: "Coyoacán" }] },
       line_items: [],
+      rts_sla_time: 1796313600,
+      tts_sla_time: 1796400000,
     });
     expect(p.shippingType).toBe("TIKTOK");
     expect(p.paquetes).toEqual([{ id: "pk1", estado: "TO_FULFILL" }]);
     expect(p.destinatario).toBe("Ana · CDMX, Coyoacán");
+    // Los PLAZOS de TikTok (2-dic-2026): hasta cuándo confirmar y recolectar.
+    expect(p.venceConfirmarEn).toBe("2026-12-03T16:00:00.000Z");
+    expect(p.plazos.recoleccion).toBe("2026-12-04T16:00:00.000Z");
+    expect(normalizarPedido({ id: "2", status: "AWAITING_SHIPMENT", line_items: [] }).venceConfirmarEn).toBeNull();
   });
 });
 
