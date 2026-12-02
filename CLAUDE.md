@@ -3559,7 +3559,20 @@ guárdala numerada.
   facturas (precio sin y con IVA, importe, IVA, total) y el mismo Excel
   adjunto; los destinatarios se recuerdan en `app_cache`
   `calculadora-precios:correo` y cada envío deja constancia en `sync_log`
-  tarea `correo-factura`. Se ofrecen los contenedores DESDE EL S245
+  tarea `correo-factura`. **Y la SOLICITUD DE FACTURA de Industher
+  en el formato del dueño** (`finanzas/solicitud-factura.ts` puro con
+  pruebas, calcado de S252_SOLICITUD_FACTURA_INDUSTHER.xlsx, «FORMATO PARA
+  SOLICITUD DE FACTURA 3.3»; `excelSolicitudFactura`, `GET
+  /api/finanzas/calculadora/solicitud?numero=&proveedor=`; dueño,
+  2-dic-2026: «que pueda elegir proveedores y a un lado en el sistema para
+  añadir proveedores»): EMPRESA = el proveedor elegido con su forma de pago,
+  FACTURAR A = el receptor (Industher) con su domicilio fiscal, un renglón
+  por modelo (cantidad, H87, clave SAT, modelo, título, unitario = precio
+  de Industher SIN IVA a 2 decimales, total = fórmula) y al pie subtotal,
+  IVA 16 %, total, método de pago y uso de CFDI. Proveedores y receptor en
+  `empresas_factura` (migración 0168; `servicios/empresas-factura.ts`, `POST
+  /api/finanzas/calculadora/empresas`), sección «Proveedores para la
+  solicitud de factura» de la misma pantalla. Se ofrecen los contenedores DESDE EL S245
   (`PRIMER_EMBARQUE_FACTURA`, `?numero=S245`; dueño, mismo día): de
   Contenedores (desde S250, pares del packing list) y, los que nunca se
   cargaron ahí (S245–S249), del Excel de costeo de la fábrica
