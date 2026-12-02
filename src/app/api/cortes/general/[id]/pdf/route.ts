@@ -3,6 +3,8 @@ import { periodoAnterior } from "@/lib/servicios/corte-meli";
 import { cargarCorteGeneral, leerConsolidadoGuardado } from "@/lib/servicios/consolidado-cargar";
 import { compararMeses } from "@/lib/servicios/consolidado-comparar";
 import { pdfDelConsolidado } from "@/lib/servicios/consolidado-pdf";
+import { informeInversionistas } from "@/lib/servicios/consolidado-inversionistas";
+import { fotosParaInforme } from "@/lib/servicios/fotos-informe";
 import { fechaMx } from "@/lib/servicios/ventas-monitor";
 import { respuestaPdf, sesionYCuenta } from "@/app/api/ventas/_comun";
 
@@ -22,5 +24,6 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   const anterior = await leerConsolidadoGuardado(s.supabase, s.cuenta, periodoAnterior(cns.periodo)).catch(() => null);
   const comparacion = anterior ? compararMeses(cns, anterior, fechaMx(0)) : null;
   const descargar = req.nextUrl.searchParams.get("descargar") === "1";
-  return respuestaPdf(await pdfDelConsolidado(cns, { comparacion }), `estado-de-resultados-${cns.periodo}.pdf`, descargar);
+  const fotos = await fotosParaInforme(s.supabase, s.cuenta.id, informeInversionistas(cns).calzado.top.map((m) => m.modelo));
+  return respuestaPdf(await pdfDelConsolidado(cns, { comparacion, fotos }), `estado-de-resultados-${cns.periodo}.pdf`, descargar);
 }

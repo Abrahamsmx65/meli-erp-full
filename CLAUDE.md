@@ -3033,7 +3033,23 @@ guárdala numerada.
   que pasó, cascada y cada peso, utilidad por canal, contra el mes
   anterior, detalle por canal, categorías, los modelos que más dejaron y
   los que perdieron, qué falta y cómo se calcula. Se rehace siempre del
-  corte congelado (`cortes_generales.resumen`).
+  corte congelado (`cortes_generales.resumen`). **Desde el 2-dic-2026 el PDF
+  es un INFORME PARA INVERSIONISTAS** (`consolidado-inversionistas.ts` motor
+  puro con pruebas, `fotos-informe.ts`; dueño: «mucha información no me
+  interesa; cuánto gané en cada lugar, en cada categoría de calzado y de
+  fundas, los modelos que más gané con sus fotos; sin notas de cosas por
+  revisar; sin textos pequeños»): portada con la utilidad, venta, unidades,
+  margen y contra el mes anterior; una tarjeta por canal; calzado por
+  categoría y el total de fundas (funda = categoría «Fundas»/micas o, sin
+  categoría, vendido solo en Fundas MELI); los 10 modelos de calzado que más
+  ganaron con su foto (`fotos-producto`, bajada de Amazon a 300 px) y los 10
+  diseños de funda. Sin avisos, cascada, tablas ni «cómo se calcula»: eso
+  sigue en la pantalla. **Y un corte NUNCA se guarda con un canal caído**
+  (`consolidadoCompleto` en `hacerCorteGeneral`): el corte de noviembre se
+  hizo el 2-dic mientras el fondo recalculaba, Calzado y Fundas de MELI
+  pasaron del statement_timeout y quedó guardado (y en `consolidado_cache`
+  como vigente) solo con Amazon y TikTok; ahora se reintenta una vez y, si
+  sigue cayéndose, no se guarda nada y se dice.
   **Se mastica POR ATRÁS** (`refrescarConsolidadosDeFondo`, cron
   `/api/cron/consolidado` cada 10 min, candado `consolidado`; dueño,
   24-sep-2026: «toma como 5 minutos en lo que cuadran los números desde que
