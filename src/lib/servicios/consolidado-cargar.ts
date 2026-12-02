@@ -12,7 +12,7 @@ import { aplicarGastosEmpresariales, armarConsolidado, bloqueDesdeEstado, type B
 import { bloqueAmazon } from "./consolidado-amazon";
 import { periodosDelEjercicio, sumarAnio } from "./consolidado-anio";
 import { corteNecesitaRefresco, obtenerEstadoResultadosMeli, obtenerEstadoResultadosYz } from "./corte-cache";
-import { bloqueTikTok, cargarVentasTikTok, rangoTikTok } from "./consolidado-tiktok";
+import { bloqueTikTok, cargarVentasTikTok, rangoTikTok, TIKTOK_DESDE } from "./consolidado-tiktok";
 import { leerEstadosGuardados } from "./tiktok-estados";
 import { cargarEstadoResultados, periodoActual, periodoAnterior, rangoDelPeriodo, rangoRecortado } from "./corte-meli";
 import { mapaCostosUnificado } from "./costos-unificados";
@@ -502,17 +502,53 @@ async function consolidadoCompleto(db: DB, cuenta: Cuenta, periodo: string): Pro
   }
 }
 
+/**
+ * ¿El Estado de resultados GUARDADO sirve para congelarlo como corte? Tiene
+ * que estar vigente (el fondo no lo marcó para rehacerse) y traer TODOS los
+ * canales del mes: los dos de MELI, Amazon y, desde septiembre 2026, TikTok.
+ */
+export function guardadoSirveParaCorte(cns: Consolidado | null, vigente: boolean | null | undefined): cns is Consolidado {
+  if (!cns || vigente === false) return false;
+  const hay = new Set(cns.canales.map((c) => c.canal));
+  const faltan: string[] = ["meli_calzado", "meli_fundas", "amazon"];
+  if (cns.hasta >= TIKTOK_DESDE) faltan.push("tiktok");
+  return faltan.every((c) => hay.has(c as Consolidado["canales"][number]["canal"]));
+}
+
+/**
+ * Hacer corte CONGELA lo que el Estado de resultados ya tiene calculado
+ * (dueño, 2-dic-2026: «¿por qué tiene que volver a jalar toda la info si ya
+ * la tiene ahí? Es solo acomodarla en un PDF»): el fondo lo mantiene al día
+ * cada 10 min, así que el corte es el mismo número que la pantalla enseña.
+ * Solo si no hay renglón guardado, está marcado para rehacerse o le falta un
+ * canal, se recalcula completo (y sin canales caídos).
+ */
 export async function hacerCorteGeneral(db: DB, cuenta: Cuenta, periodo: string, creadoPor: string | null): Promise<{ id: number; consolidado: Consolidado }> {
-  const consolidado = await consolidadoCompleto(db, cuenta, periodo);
-  // El recién calculado también refresca el caché de la página, para que el
-  // corte se vea al instante y no hasta que caduque la ventana de 10 min.
+  let consolidado: Consolidado | null = null;
   try {
-    await db.from("consolidado_cache").upsert(
-      { account_id: cuenta.id, periodo, generado_en: new Date().toISOString(), ms_calculo: null, datos: marcarTipos(consolidado), vigente: true, motivo: null },
-      { onConflict: "account_id,periodo" },
-    );
+    const { desde, hasta } = rangoDelPeriodo(periodo);
+    const [{ data }, gastos] = await Promise.all([
+      db.from("consolidado_cache").select("datos, vigente").eq("account_id", cuenta.id).eq("periodo", periodo).maybeSingle(),
+      listarGastosEmpresariales(db, cuenta.id, desde, hasta),
+    ]);
+    const guardado = data?.datos ? leerConsolidadoCache(data.datos) : null;
+    if (guardadoSirveParaCorte(guardado, data?.vigente)) {
+      consolidado = aplicarGastosEmpresariales(normalizarConsolidadoCache(guardado), gastos);
+    }
   } catch {
-    // Sin caché, el corte guardado sigue siendo la verdad.
+    // Sin guardado legible: se calcula.
+  }
+  if (!consolidado) {
+    consolidado = await consolidadoCompleto(db, cuenta, periodo);
+    // El recién calculado también refresca el caché de la página.
+    try {
+      await db.from("consolidado_cache").upsert(
+        { account_id: cuenta.id, periodo, generado_en: new Date().toISOString(), ms_calculo: null, datos: marcarTipos(consolidado), vigente: true, motivo: null },
+        { onConflict: "account_id,periodo" },
+      );
+    } catch {
+      // Sin caché, el corte guardado sigue siendo la verdad.
+    }
   }
   const { data, error } = await db
     .from("cortes_generales")
