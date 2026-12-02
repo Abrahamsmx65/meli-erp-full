@@ -45,9 +45,10 @@ export default async function Despacho({ searchParams }: { searchParams: Promise
   // Lo RETENIDO (preventa) sale aparte: no entra a ningún corte.
   const partidosP = pendientesPartidos(supabase, cuenta.id, vendedor);
   const pendientesP = partidosP.then((r) => r.pendientes);
+  const pedidosRetenidosP = partidosP.then((r) => r.pedidosRetenidos);
   // Los OTROS despachos (el dueño y cada vendedor externo que no sea este), para los enlaces de arriba.
   const otros: (string | null)[] = [null, ...clavesDeVendedores()].filter((v) => v !== vendedor);
-  const [pendientes, cortesResultado, token, porModelo, avance, tiempos, deLosOtros, retenidos] = await Promise.all([
+  const [pendientes, cortesResultado, token, porModelo, avance, tiempos, deLosOtros, retenidos, pedidosRetenidos] = await Promise.all([
     pendientesP,
     cortesP,
     tokenPreparar(cuenta.id),
@@ -79,6 +80,7 @@ export default async function Despacho({ searchParams }: { searchParams: Promise
       ),
     ),
     partidosP.then((r) => r.retenidos),
+    pedidosRetenidosP,
   ]);
   if (cortesResultado.error) {
     throw new Error(`No se pudieron leer los cortes de TikTok: ${cortesResultado.error.message}`);
@@ -144,6 +146,7 @@ export default async function Despacho({ searchParams }: { searchParams: Promise
         pendientes={pendientes.length}
         muestrasPendientes={contarMuestras(pendientes)}
         plazos={resumirPlazos(pendientes)}
+        plazosRetenidos={pedidosRetenidos.length ? resumirPlazos(pedidosRetenidos) : null}
         cortes={cortes}
         porModelo={porModelo}
         vendedor={vendedor}

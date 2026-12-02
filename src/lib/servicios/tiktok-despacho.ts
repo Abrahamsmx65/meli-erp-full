@@ -357,7 +357,7 @@ export async function pendientesPartidos(
   db: DB,
   accountId: string,
   vendedor: string | null = null,
-): Promise<{ pendientes: PendienteConFecha[]; retenidos: ResumenRetenidos }> {
+): Promise<{ pendientes: PendienteConFecha[]; retenidos: ResumenRetenidos; pedidosRetenidos: PendienteConFecha[] }> {
   const filas = await traerTodo<any>(db, "tiktok_ordenes", "order_id, estado, corte_id, fecha_creacion, es_muestra, vence_confirmar_en", (q) =>
     q.eq("account_id", accountId).is("corte_id", null),
   );
@@ -370,7 +370,7 @@ export async function pendientesPartidos(
   );
   const [externos, retenidosLista] = await Promise.all([skusExternos(db, accountId), modelosRetenidos(db, accountId)]);
   const sinRetenidos: ResumenRetenidos = { modelos: retenidosLista, pedidos: 0, pares: 0, porModelo: retenidosLista.map((m) => ({ modelo: m, pedidos: 0, pares: 0 })) };
-  if (!externos.size && !retenidosLista.length) return { pendientes: vendedor ? [] : todos, retenidos: sinRetenidos };
+  if (!externos.size && !retenidosLista.length) return { pendientes: vendedor ? [] : todos, retenidos: sinRetenidos, pedidosRetenidos: [] };
   const renglones = await renglonesLigerosDe(db, accountId, todos);
   let delVendedor = todos;
   if (externos.size) {
@@ -379,13 +379,16 @@ export async function pendientesPartidos(
   } else if (vendedor) {
     delVendedor = [];
   }
-  if (!retenidosLista.length) return { pendientes: delVendedor, retenidos: sinRetenidos };
+  if (!retenidosLista.length) return { pendientes: delVendedor, retenidos: sinRetenidos, pedidosRetenidos: [] };
   const fuera = pedidosConModelos(renglones, retenidosLista);
   const renglonesDelVendedor = new Map(delVendedor.map((p) => [p.orderId, renglones.get(p.orderId) ?? []]));
   const retenidosDelVendedor = new Set([...fuera].filter((id) => renglonesDelVendedor.has(id)));
   return {
     pendientes: delVendedor.filter((p) => !fuera.has(p.orderId)),
     retenidos: resumirRetenidos(renglonesDelVendedor, retenidosLista, retenidosDelVendedor),
+    // Los pedidos retenidos de este vendedor, con su plazo: la pantalla enseña
+    // hasta cuándo deja TikTok confirmarlos aunque no entren a ningún corte.
+    pedidosRetenidos: delVendedor.filter((p) => fuera.has(p.orderId)),
   };
 }
 

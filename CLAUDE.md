@@ -1119,6 +1119,15 @@ guárdala numerada.
   el guardado. Los cortes
   siguen tomando lo más viejo primero: cortar por vencimiento queda para
   cuando el dueño lo pida (`ordenarPorVencimiento` ya está).
+  **La línea de plazos sale SIEMPRE, también con cero pendientes, y lleva
+  los RETENIDOS** (`PildorasDePlazos`, `plazosRetenidos`,
+  `pendientesPartidos().pedidosRetenidos`; 2-dic-2026, dueño: «ya ni sale
+  nada»): tras el corte #173 los 164 pendientes que quedaban eran de David y
+  saldos, el despacho del dueño decía «Nada por despachar» y la línea se
+  escondía; ahora dice «sin pedidos pendientes de este despacho» y debajo
+  «Retenidos (preventa): N después · el primero vence …», porque TikTok
+  cancela la preventa del GT148 si no se confirma a tiempo (202 vencen el
+  11-dic, 3,381 el 14-dic).
   **Un corte por modelo se UNE al de hoy del mismo modelo aunque no haya
   nada «por tiempo»** (`corteQueContinua({ sinExigirTiempo })`,
   `hacerCorte({ unirAlDeHoy })`; dueño, 5-oct-2026: el #51 «solo GT114» de

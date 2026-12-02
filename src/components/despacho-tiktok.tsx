@@ -100,10 +100,41 @@ function fechaMx(iso: string): string {
   return d.toLocaleString("es-MX", { timeZone: "America/Mexico_City", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
+/** Las pastillas de un resumen de plazos: vencidos, hoy, mañana, después, sin plazo y el siguiente. */
+function PildorasDePlazos({ plazos, primero = false }: { plazos: ResumenPlazos; primero?: boolean }) {
+  return (
+    <>
+      {plazos.vencidos ? (
+        <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "var(--critico-suave)", color: "var(--critico-texto)" }}>
+          {plazos.vencidos} ya vencidos
+        </span>
+      ) : null}
+      {plazos.vencenHoy ? (
+        <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "var(--alerta-suave)", color: "var(--alerta-texto)" }}>
+          {plazos.vencenHoy} vencen hoy
+        </span>
+      ) : null}
+      {plazos.vencenManana ? <span className="texto-2">{plazos.vencenManana} vencen mañana</span> : null}
+      {plazos.despues ? <span className="texto-2">{plazos.despues} después</span> : null}
+      {plazos.sinPlazo ? (
+        <span className="texto-tenue" title="TikTok todavía no dio el plazo o el ERP no lo ha releído; se completa en la siguiente sincronización">
+          {plazos.sinPlazo} sin plazo leído
+        </span>
+      ) : null}
+      {plazos.proximo ? (
+        <span className="texto-2">
+          · {primero ? "el primero" : "el siguiente"} vence {fechaMx(plazos.proximo)}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 export function DespachoTikTok({
   pendientes,
   muestrasPendientes = 0,
   plazos = null,
+  plazosRetenidos = null,
   cortes,
   porModelo,
   vendedor = null,
@@ -115,6 +146,8 @@ export function DespachoTikTok({
   muestrasPendientes?: number;
   /** los PLAZOS de TikTok para confirmar el envío de los pendientes (vencidos, hoy, mañana…) */
   plazos?: ResumenPlazos | null;
+  /** los plazos de los pedidos RETENIDOS (preventa): no entran a ningún corte, pero TikTok los cancela si no se confirman a tiempo */
+  plazosRetenidos?: ResumenPlazos | null;
   cortes: CorteResumen[];
   porModelo: PendientesPorModelo;
   /** de quién es este despacho: null = el dueño; 'david' = el vendedor externo (viaja en cada corte y simulación) */
@@ -853,34 +886,19 @@ export function DespachoTikTok({
                 )}
             </div>
           ) : null}
-          {plazos && pendientes ? (
+          {plazos ? (
             <div className="hairline border-t p-3">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <Clock size={14} className="texto-2" />
                 <span className="font-semibold">Plazo de TikTok para confirmar</span>
-                {plazos.vencidos ? (
-                  <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "var(--critico-suave)", color: "var(--critico-texto)" }}>
-                    {plazos.vencidos} ya vencidos
-                  </span>
-                ) : null}
-                {plazos.vencenHoy ? (
-                  <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "var(--alerta-suave)", color: "var(--alerta-texto)" }}>
-                    {plazos.vencenHoy} vencen hoy
-                  </span>
-                ) : null}
-                {plazos.vencenManana ? <span className="texto-2">{plazos.vencenManana} vencen mañana</span> : null}
-                {plazos.despues ? <span className="texto-2">{plazos.despues} después</span> : null}
-                {plazos.sinPlazo ? (
-                  <span className="texto-tenue" title="TikTok todavía no dio el plazo o el ERP no lo ha releído; se completa en la siguiente sincronización">
-                    {plazos.sinPlazo} sin plazo leído
-                  </span>
-                ) : null}
-                {plazos.proximo ? (
-                  <span className="texto-2">
-                    · el siguiente vence {fechaMx(plazos.proximo)}
-                  </span>
-                ) : null}
+                {pendientes ? <PildorasDePlazos plazos={plazos} /> : <span className="texto-tenue">sin pedidos pendientes de este despacho</span>}
               </div>
+              {plazosRetenidos ? (
+                <div className="mt-1.5 flex flex-wrap items-center gap-2 pl-5 text-xs">
+                  <span className="texto-2 font-semibold">Retenidos (preventa):</span>
+                  <PildorasDePlazos plazos={plazosRetenidos} primero />
+                </div>
+              ) : null}
             </div>
           ) : null}
           {puedeRetener || retenidos?.modelos.length ? (
