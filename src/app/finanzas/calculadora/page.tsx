@@ -4,6 +4,8 @@ import { cargarCalculadora, listaContenedores } from "@/lib/servicios/calculador
 import { leerDestinatariosFactura } from "@/lib/servicios/calculadora-correo";
 import { nombreDelPeriodo } from "@/lib/servicios/corte-meli";
 import { CalculadoraFiscal } from "@/components/calculadora-fiscal";
+import { ProveedoresFactura } from "@/components/proveedores-factura";
+import { leerEmpresasFactura } from "@/lib/servicios/empresas-factura";
 import { Aviso, Encabezado, Pagina, Seccion, SinCuenta } from "@/components/ui/pagina";
 
 export const dynamic = "force-dynamic";
@@ -21,10 +23,11 @@ export default async function Calculadora() {
   const cuenta = await cuentaActiva(supabase);
   if (!cuenta) return <SinCuenta titulo="Calculadora fiscal" />;
   const db = supabase as DB;
-  const [calc, contenedores, destinatarios] = await Promise.all([
+  const [calc, contenedores, destinatarios, empresas] = await Promise.all([
     cargarCalculadora(db, cuenta),
     listaContenedores(db, cuenta.id),
     leerDestinatariosFactura(db, cuenta.id),
+    leerEmpresasFactura(db, cuenta.id).catch(() => ({ proveedores: [], receptor: null })),
   ]);
 
   return (
@@ -61,8 +64,17 @@ export default async function Calculadora() {
       ))}
       <Seccion sinRelleno>
         <div className="p-3">
-          <CalculadoraFiscal calc={calc} contenedores={contenedores} destinatarios={destinatarios} />
+          <CalculadoraFiscal
+            calc={calc}
+            contenedores={contenedores}
+            destinatarios={destinatarios}
+            proveedores={empresas.proveedores}
+            hayReceptor={empresas.receptor != null}
+          />
         </div>
+      </Seccion>
+      <Seccion titulo="Proveedores para la solicitud de factura">
+        <ProveedoresFactura proveedores={empresas.proveedores} receptor={empresas.receptor} />
       </Seccion>
     </Pagina>
   );

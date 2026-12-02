@@ -33,6 +33,8 @@ import { codigoFiscalDeCategoria } from "./packing-list-contenedor";
 import { datosDeModelos, renglonesDelContenedor } from "./contenedor-datos";
 import { CLAVE_COSTEO_EXCEL, type ExcelCosteoGuardado } from "./costeo";
 import { numeroDeEmbarque } from "./drive-packing";
+import { leerEmpresasFactura } from "./empresas-factura";
+import { hojaSolicitudFactura, nombreSolicitud, type RenglonSolicitud } from "../finanzas/solicitud-factura";
 
 export const CLAVE_CONFIG_CALCULADORA = "calculadora-precios:config";
 
@@ -214,7 +216,8 @@ export interface ExcelFactura {
   avisos: string[];
 }
 
-export async function excelFacturaContenedor(db: DB, cuenta: Cuenta, numero: string): Promise<ExcelFactura | null> {
+/** Lo que necesitan los dos Excel del contenedor: sus pares, la calculadora y los datos de cada modelo. */
+async function datosDelContenedor(db: DB, cuenta: Cuenta, numero: string) {
   const contenedor = await paresDelContenedor(db, cuenta.id, numero);
   if (!contenedor) return null;
   const pares = contenedor.pares.filter((p) => p.pares > 0);
@@ -225,6 +228,54 @@ export async function excelFacturaContenedor(db: DB, cuenta: Cuenta, numero: str
     const d = datos.get(modelo);
     return { descripcion: d?.titulo ?? "", codigoSat: codigoFiscalDeCategoria(d?.categoriaMeli) ?? "" };
   };
+  return { contenedor, pares, calc, precios, datosDe };
+}
+
+/**
+ * La solicitud de factura a Industher en el formato del dueño (S252): el
+ * proveedor elegido factura a Industher cada modelo del contenedor al precio
+ * de compra de Industher SIN IVA. Lo que no tiene precio o código SAT va en
+ * blanco y en la hoja «Avisos».
+ */
+export async function excelSolicitudFactura(
+  db: DB,
+  cuenta: Cuenta,
+  numero: string,
+  proveedorId: string,
+): Promise<{ nombre: string; buffer: Buffer } | null> {
+  const [base, empresas] = await Promise.all([datosDelContenedor(db, cuenta, numero), leerEmpresasFactura(db, cuenta.id)]);
+  if (!base) return null;
+  const proveedor = empresas.proveedores.find((p) => p.id === proveedorId);
+  if (!proveedor) throw new Error("Elige un proveedor de la lista.");
+  if (!empresas.receptor) throw new Error("Faltan los datos de «Facturar a» (Industher).");
+  const porModelo = new Map<string, number>();
+  for (const p of base.pares) porModelo.set(p.modelo, (porModelo.get(p.modelo) ?? 0) + p.pares);
+  const renglones: RenglonSolicitud[] = [...porModelo.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0], "es", { numeric: true }))
+    .map(([modelo, n]) => {
+      const precio = base.precios.get(modelo.toUpperCase())?.precioIndusther ?? null;
+      const d = base.datosDe(modelo);
+      return { pares: n, codigoSat: d.codigoSat, modelo, descripcion: d.descripcion, unitario: precio != null && precio > 0 ? precioSinIva(precio) : null };
+    });
+  const libro = new ExcelJS.Workbook();
+  hojaSolicitudFactura(libro, { proveedor, receptor: empresas.receptor, renglones });
+  const avisos: string[] = [];
+  const sinPrecio = renglones.filter((r) => r.unitario == null).map((r) => r.modelo);
+  const sinCodigo = renglones.filter((r) => !r.codigoSat).map((r) => r.modelo);
+  if (sinPrecio.length) avisos.push(`Sin precio de Industher (sin ventas en MELI ni precio relámpago en Números): ${sinPrecio.join(", ")}.`);
+  if (sinCodigo.length) avisos.push(`Sin categoría de MELI reconocida (clave SAT en blanco): ${sinCodigo.join(", ")}.`);
+  if (avisos.length) {
+    const h = libro.addWorksheet("Avisos");
+    h.getColumn(1).width = 120;
+    for (const a of avisos) h.addRow([a]);
+  }
+  return { nombre: nombreSolicitud(base.contenedor.numero, empresas.receptor.nombre), buffer: Buffer.from(await libro.xlsx.writeBuffer()) };
+}
+
+export async function excelFacturaContenedor(db: DB, cuenta: Cuenta, numero: string): Promise<ExcelFactura | null> {
+  const base = await datosDelContenedor(db, cuenta, numero);
+  if (!base) return null;
+  const { contenedor, pares, calc, precios, datosDe } = base;
 
   const libro = new ExcelJS.Workbook();
   const avisos: string[] = [...calc.avisos];

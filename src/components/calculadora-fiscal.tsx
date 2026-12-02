@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { precioSinIva } from "@/lib/finanzas/calculadora-precios";
 import type { CalculadoraCargada, ContenedorFactura } from "@/lib/servicios/calculadora-precios";
+import type { EmpresaFactura } from "@/lib/finanzas/solicitud-factura";
 
 const din = (x: number | null | undefined) =>
   x == null || !Number.isFinite(x) ? "—" : "$" + x.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -22,10 +23,14 @@ export function CalculadoraFiscal({
   calc,
   contenedores,
   destinatarios,
+  proveedores,
+  hayReceptor,
 }: {
   calc: CalculadoraCargada;
   contenedores: ContenedorFactura[];
   destinatarios: string[];
+  proveedores: EmpresaFactura[];
+  hayReceptor: boolean;
 }) {
   const router = useRouter();
   const p = calc.parametros;
@@ -39,6 +44,8 @@ export function CalculadoraFiscal({
   const [soloConPrecio, setSoloConPrecio] = useState(true);
   const [contenedor, setContenedor] = useState(contenedores[0]?.numero ?? "");
   const [para, setPara] = useState(destinatarios.join(", "));
+  const [proveedor, setProveedor] = useState(proveedores[0]?.id ?? "");
+  const proveedorVigente = proveedores.some((x) => x.id === proveedor) ? proveedor : (proveedores[0]?.id ?? "");
   const [correo, setCorreo] = useState<{ texto: string; error: boolean } | null>(null);
   const [mandando, setMandando] = useState(false);
 
@@ -182,6 +189,40 @@ export function CalculadoraFiscal({
         ) : (
           <span className="texto-tenue text-[12px]">Resumen con los dos precios (con y sin IVA) y una hoja de factura para cada compra.</span>
         )}
+      </div>
+
+      <div className="flex flex-wrap items-end gap-3 rounded-lg border p-3" style={{ borderColor: "var(--borde)" }}>
+        <label className="texto-2 flex flex-col gap-1 text-[12px]">
+          Proveedor que factura a Industher
+          <select
+            className="w-80 rounded border px-2 py-1 text-[13px]"
+            style={estiloEntrada}
+            value={proveedorVigente}
+            onChange={(e) => setProveedor(e.target.value)}
+            disabled={!proveedores.length}
+          >
+            {proveedores.length ? null : <option value="">Agrega un proveedor abajo</option>}
+            {proveedores.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+        <a
+          className="boton-primario boton-chico"
+          aria-disabled={!contenedor || !proveedorVigente || !hayReceptor}
+          href={
+            contenedor && proveedorVigente && hayReceptor
+              ? `/api/finanzas/calculadora/solicitud?numero=${encodeURIComponent(contenedor)}&proveedor=${encodeURIComponent(proveedorVigente)}`
+              : undefined
+          }
+        >
+          Solicitud de factura {contenedor}
+        </a>
+        <span className="texto-tenue text-[12px]">
+          {hayReceptor ? "En tu formato «Solicitud de factura 3.3», al precio de Industher sin IVA." : "Faltan los datos de «Facturar a» abajo."}
+        </span>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
