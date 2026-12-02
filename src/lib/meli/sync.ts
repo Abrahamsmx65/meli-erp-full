@@ -248,6 +248,10 @@ export async function traerItems(
     for (const envoltura of lote ?? []) {
       if (envoltura?.code === 200 && envoltura.body?.id) {
         items.set(envoltura.body.id, envoltura.body);
+      } else if (envoltura && (envoltura.code === 429 || envoltura.code >= 500)) {
+        // MELI contesta el lote pero rechaza una publicación por límite o
+        // falla suya: no es que no exista, es que hay que volver a pedirla.
+        lotesFallidos++;
       }
     }
   }
