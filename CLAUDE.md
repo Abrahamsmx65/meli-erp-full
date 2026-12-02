@@ -3050,6 +3050,11 @@ guárdala numerada.
   pasaron del statement_timeout y quedó guardado (y en `consolidado_cache`
   como vigente) solo con Amazon y TikTok; ahora se reintenta una vez y, si
   sigue cayéndose, no se guarda nada y se dice.
+  **Y «Hacer corte» CONGELA lo ya calculado** (`guardadoSirveParaCorte`; dueño,
+  mismo día: «¿por qué tiene que volver a jalar toda la info si ya la tiene
+  ahí?»): si el renglón de `consolidado_cache` está vigente y trae los
+  cuatro canales, el corte es ese renglón (con los gastos del negocio de
+  hoy), sin recalcular; solo sin renglón bueno se recalcula completo.
   **Se mastica POR ATRÁS** (`refrescarConsolidadosDeFondo`, cron
   `/api/cron/consolidado` cada 10 min, candado `consolidado`; dueño,
   24-sep-2026: «toma como 5 minutos en lo que cuadran los números desde que

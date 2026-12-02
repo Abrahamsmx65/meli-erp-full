@@ -85,3 +85,18 @@ describe("fotoReducida", () => {
     expect(fotoReducida("https://p16.tiktokcdn.com/foto.png")).toBe("https://p16.tiktokcdn.com/foto.png");
   });
 });
+
+describe("guardadoSirveParaCorte", () => {
+  it("congela lo guardado solo si está vigente y trae todos los canales", async () => {
+    const { guardadoSirveParaCorte } = await import("./consolidado-cargar");
+    // Noviembre sin TikTok: le falta un canal.
+    expect(guardadoSirveParaCorte(cns, true)).toBe(false);
+    const conTikTok = { ...cns, canales: [...cns.canales, { ...cns.canales[0], canal: "tiktok" as const }] };
+    expect(guardadoSirveParaCorte(conTikTok, true)).toBe(true);
+    expect(guardadoSirveParaCorte(conTikTok, false)).toBe(false);
+    expect(guardadoSirveParaCorte(null, true)).toBe(false);
+    const sinCalzado = { ...conTikTok, canales: conTikTok.canales.filter((c) => c.canal !== "meli_calzado") };
+    expect(guardadoSirveParaCorte(sinCalzado, true)).toBe(false);
+    expect(guardadoSirveParaCorte({ ...cns, hasta: "2026-08-31" }, true)).toBe(true);
+  });
+});
