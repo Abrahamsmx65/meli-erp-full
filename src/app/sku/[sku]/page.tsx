@@ -8,6 +8,7 @@ import { Estado } from "@/components/estado";
 import { Ficha } from "@/components/tiles";
 import { Cifras, Encabezado, Pagina, Seccion } from "@/components/ui/pagina";
 import { Pestanas } from "@/components/ui/pestanas";
+import { FotoModelo } from "@/components/ui/foto-modelo";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,7 @@ export default async function DetalleSku({
           ceja="Inventario"
           titulo={
             <span className="flex flex-wrap items-center gap-3">
+              <FotoModelo sku={h.sku} tamano={48} />
               {h.sku}
               <Estado estado={l.estado} />
             </span>

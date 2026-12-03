@@ -26,7 +26,8 @@ export default async function Productos({
     cargarProductos(supabase, cuenta.id, { conFundasSinCosto }),
     leerFotosProducto(supabase, cuenta.id),
   ]);
-  // La foto del modelo junto a su renglón (dueño, 11-oct-2026). Las fundas no tienen fuente de fotos aquí.
+  // La foto del modelo junto a su renglón (dueño, 11-oct-2026). Las fundas (y el calzado sin
+  // foto masticada) la buscan en el navegador con `FotoModelo` (3-dic-2026).
   const productos = base.map((p) => ({ ...p, foto: p.negocio === "calzado" ? fotoDeProducto(fotos, p.modelo) : null }));
   const conCosto = productos.filter((p) => p.costoMxn != null).length;
 

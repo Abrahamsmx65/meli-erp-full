@@ -13,6 +13,20 @@ import type { ResumenPlazos } from "@/lib/tiktok/plazos";
 import { cierresDeRondas, revisarSimulacion, type CierreDeCorte, type ModoCorte } from "@/lib/tiktok/revision-corte";
 import { Aviso, Seccion } from "@/components/ui/pagina";
 import { confirmar } from "@/components/ui/confirmar";
+import { ConFoto, FotoModelo } from "@/components/ui/foto-modelo";
+
+/** Los pares de un paquete, cada SKU con su foto chica. */
+function ParesConFoto({ pares }: { pares: { sku: string; pares: number }[] }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+      {pares.map((x, i) => (
+        <ConFoto key={`${x.sku}-${i}`} sku={x.sku} tamano={20}>
+          {x.pares > 1 ? `${x.sku} ×${x.pares}` : x.sku}
+        </ConFoto>
+      ))}
+    </span>
+  );
+}
 
 /** Cuántos tomos de etiquetas se bajan a la vez al imprimir (cada uno ~21 MB). */
 const TOMOS_A_LA_VEZ = 3;
@@ -836,7 +850,7 @@ export function DespachoTikTok({
                               {simulacion.pedidos.map((p: any) => (
                                 <li key={p.orderId} className="flex flex-wrap items-center gap-2">
                                   <span className="cifra text-xs texto-2">{p.orderId}</span>
-                                  <span>{p.pares.map((x: any) => (x.pares > 1 ? `${x.sku} ×${x.pares}` : x.sku)).join(", ")}</span>
+                                  <ParesConFoto pares={p.pares} />
                                   {p.bloqueados?.length ? (
                                     <span className="chip" style={{ background: "var(--critico-suave)", color: "var(--critico-texto)" }}>
                                       se cancela: {p.bloqueados.map((x: any) => (x.pares > 1 ? `${x.sku} ×${x.pares}` : x.sku)).join(", ")}
@@ -923,6 +937,7 @@ export function DespachoTikTok({
                       style={{ borderColor: "var(--acento)", background: "var(--acento-suave)", color: "var(--acento)", fontWeight: 600 }}
                       title={`${m.pedidos} pedidos traen ${m.modelo} (${m.pares} pares del modelo); no entran a ningún corte`}
                     >
+                      <FotoModelo modelo={m.modelo} tamano={20} />
                       {m.modelo} · {m.pedidos} pedidos
                       {puedeRetener ? (
                         <button
@@ -992,7 +1007,7 @@ export function DespachoTikTok({
                       onClick={() =>
                         cambiarModelos((s) => (s.includes(m.modelo) ? s.filter((x) => x !== m.modelo) : [...s, m.modelo]))
                       }
-                      className="rounded-full border px-3 py-1 text-xs disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs disabled:opacity-60"
                       style={{
                         borderColor: marcado ? "var(--acento)" : "var(--grid)",
                         background: marcado ? "var(--acento-suave)" : "transparent",
@@ -1002,6 +1017,7 @@ export function DespachoTikTok({
                       aria-pressed={marcado}
                       title={`${m.pedidos} pedidos de solo ${m.modelo} (${m.pares} pares)`}
                     >
+                      <FotoModelo modelo={m.modelo} tamano={20} />
                       {m.modelo} · {m.pedidos}
                     </button>
                   );
@@ -1236,10 +1252,9 @@ export function DespachoTikTok({
                     </a>
                   </div>
                   {faltantes[c.id].pares.length ? (
-                    <p className="mt-1 text-xs texto-2">
-                      Por surtir:{" "}
-                      {faltantes[c.id].pares.map((x: any) => `${x.sku} ×${x.pares}`).join(" · ")}
-                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs texto-2">
+                      Por surtir: <ParesConFoto pares={faltantes[c.id].pares} />
+                    </div>
                   ) : null}
                   <ul className="mt-2 flex flex-col gap-1">
                     {faltantes[c.id].faltantes.map((f: any) => (
@@ -1248,9 +1263,7 @@ export function DespachoTikTok({
                         <span className="cifra text-xs texto-2">
                           {f.orderId}
                         </span>
-                        <span>
-                          {f.pares.map((x: any) => (x.pares > 1 ? `${x.sku} ×${x.pares}` : x.sku)).join(", ")}
-                        </span>
+                        <ParesConFoto pares={f.pares} />
                         {f.revuelto ? (
                           <span className="chip texto-2" style={{ background: "var(--grid)" }}>
                             revuelto

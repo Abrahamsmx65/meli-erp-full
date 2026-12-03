@@ -9,6 +9,7 @@ import { Ficha } from "@/components/tiles";
 import { FiltroFechas } from "@/components/filtro-fechas";
 import { Aviso, Ayuda, Cifras, Encabezado, Pagina, Seccion, SinCuenta, Tabla } from "@/components/ui/pagina";
 import { Pestanas } from "@/components/ui/pestanas";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 export const dynamic = "force-dynamic";
 
@@ -403,7 +404,9 @@ export default async function VentasAmazon({
                         const delta = f.unidades - f.unidadesPrev;
                         return (
                           <tr key={f.modelo}>
-                            <td className="font-medium">{f.modelo}</td>
+                            <td className="font-medium">
+                      <ConFoto modelo={f.modelo}>{f.modelo}</ConFoto>
+                    </td>
                             <td className="num cifra">{n(f.unidadesHoy)}</td>
                             <td className="num cifra font-semibold">{n(f.unidades)}</td>
                             <td className="num cifra texto-tenue">

@@ -8,6 +8,7 @@ import {
   type OrdenFamiliasTikTok,
 } from "@/lib/tiktok/familias";
 import { Seccion } from "@/components/ui/pagina";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 function n(x: number): string {
   return Math.round(x).toLocaleString("es-MX");
@@ -147,6 +148,7 @@ export function FamiliasTikTok({
                 <Fragment key={f.modelo}>
                   <tr>
                     <td>
+                      <ConFoto modelo={f.modelo}>
                       <button
                         onClick={() => setAbierta(abierto ? null : f.modelo)}
                         className="font-semibold"
@@ -155,6 +157,7 @@ export function FamiliasTikTok({
                       >
                         {f.modelo} {abierto ? "▴" : "▾"}
                       </button>
+                      </ConFoto>
                     </td>
                     <td className="num cifra text-sm">{f.colores.length ? n(f.colores.length) : "—"}</td>
                     <td className="num cifra text-sm">{n(f.skus)}</td>
@@ -175,7 +178,11 @@ export function FamiliasTikTok({
                   {abierto
                     ? f.colores.map((c) => (
                         <tr key={c.color} style={{ background: "var(--surface-2)" }}>
-                          <td className="pl-8 text-xs texto-2">{c.color}</td>
+                          <td className="pl-8 text-xs texto-2">
+                            <ConFoto modelo={f.modelo} color={c.color} tamano={22}>
+                              {c.color}
+                            </ConFoto>
+                          </td>
                           <td />
                           <td className="num cifra text-xs">{n(c.skus)}</td>
                           <td className="num text-xs">{celda(c.saldo)}</td>

@@ -11,6 +11,7 @@ import type {
 import { Aviso } from "@/components/ui/pagina";
 import { Pestanas } from "@/components/ui/pestanas";
 import { confirmar } from "@/components/ui/confirmar";
+import { FotoModelo } from "@/components/ui/foto-modelo";
 
 type Estado = "guardando" | "ok" | "error";
 
@@ -528,7 +529,9 @@ export function ContenidoAmazonPanel({
                                   className="h-10 w-10 shrink-0 rounded object-cover"
                                   style={{ border: "1px solid var(--borde)" }}
                                 />
-                              ) : null}
+                              ) : (
+                                <FotoModelo modelo={m.codigos[0] ?? m.modelo} tamano={40} />
+                              )}
                               <span className="max-w-[10rem]">
                                 {m.codigos.join(" · ")} <Marca estado={estado[m.modelo]} />
                               </span>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 interface Producto {
   clave: string;
@@ -193,7 +194,9 @@ export function ProductosNuevos({
           <tbody>
             {filas.map(({ p, f, publicadoMeli, publicadoAmz, fotosMeli, fotosAmz, faltaMeli, faltaAmz }) => (
               <tr key={p.clave}>
-                <td className="font-medium">{p.modelo}</td>
+                <td className="font-medium whitespace-nowrap">
+                  <ConFoto modelo={p.modelo} color={p.color}>{p.modelo}</ConFoto>
+                </td>
                 <td>{p.color || "—"}</td>
                 <td className="text-xs">
                   {p.pedidos.map((q) => (

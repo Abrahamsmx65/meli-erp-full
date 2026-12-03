@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useDeferredValue, useMemo, useState } from "react";
+import { ConFoto } from "@/components/ui/foto-modelo";
 import {
   compararFamilias,
   filtrarFamilias,
@@ -180,14 +181,16 @@ export function FamiliasExistencias({
                 <Fragment key={f.modelo}>
                   <tr>
                     <td>
-                      <button
-                        onClick={() => setAbierta(abierto ? null : f.modelo)}
-                        className="font-semibold"
-                        style={{ color: "var(--acento)" }}
-                        aria-expanded={abierto}
-                      >
-                        {f.modelo} {abierto ? "▴" : "▾"}
-                      </button>
+                      <ConFoto modelo={f.modelo}>
+                        <button
+                          onClick={() => setAbierta(abierto ? null : f.modelo)}
+                          className="font-semibold"
+                          style={{ color: "var(--acento)" }}
+                          aria-expanded={abierto}
+                        >
+                          {f.modelo} {abierto ? "▴" : "▾"}
+                        </button>
+                      </ConFoto>
                     </td>
                     <td className="num cifra text-sm">{f.colores.length ? n(f.colores.length) : "—"}</td>
                     <td className="num">{celda(f.cajas)}</td>
@@ -214,7 +217,9 @@ export function FamiliasExistencias({
                         const dias = c.total > 0 && ritmo > 0 ? Math.round(c.total / ritmo) : null;
                         return (
                           <tr key={c.color} style={{ background: "var(--surface-2)" }}>
-                            <td className="pl-8 text-xs texto-2">{c.color}</td>
+                            <td className="pl-8 text-xs texto-2">
+                              <ConFoto modelo={f.modelo} color={c.color} tamano={22}>{c.color}</ConFoto>
+                            </td>
                             <td />
                             <td />
                             <td className="num text-xs">{celda(c.enBodega)}</td>

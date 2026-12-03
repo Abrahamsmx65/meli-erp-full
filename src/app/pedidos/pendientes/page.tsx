@@ -3,6 +3,7 @@ import { clienteServidor } from "@/lib/supabase/server";
 import { cuentaActiva } from "@/lib/datos/repos";
 import { cargarPendientes, CBM_CONTENEDOR } from "@/lib/servicios/pedidos-pendientes";
 import { Ficha } from "@/components/tiles";
+import { ConFoto } from "@/components/ui/foto-modelo";
 import { Aviso, Cifras, Encabezado, Pagina, SinCuenta, Tabla } from "@/components/ui/pagina";
 
 export const dynamic = "force-dynamic";
@@ -129,7 +130,13 @@ export default async function PendientesPorEnviar() {
                     ) : null}
                   </td>
                   <td className="text-xs">{p.fabrica}</td>
-                  <td className="text-xs">{p.modelos.join(", ")}</td>
+                  <td className="text-xs">
+                    {p.modelos.length ? (
+                      <ConFoto modelo={p.modelos[0]} tamano={24}>{p.modelos.join(", ")}</ConFoto>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
                   <td className="num cifra">{p.dias ?? "—"}</td>
                   <td className="num cifra">
                     {n(p.cajasPendientes)}

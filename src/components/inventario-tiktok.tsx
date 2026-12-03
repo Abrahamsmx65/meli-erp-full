@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Aviso, Seccion } from "@/components/ui/pagina";
+import { ConFoto } from "@/components/ui/foto-modelo";
 import { LigarTikTok } from "@/components/ligar-tiktok";
 import type { RenglonTikTok } from "@/lib/servicios/tiktok-panel";
 import { filtrarInventario, ordenarPorSku, totalesDeInventario } from "@/lib/tiktok/inventario-vista";
@@ -304,12 +305,14 @@ export function InventarioTikTok({
                   </td>
                 ) : null}
                 <td>
-                  <span className="font-medium">{r.sku}</span>
-                  {r.titulo ? (
-                    <span className="block text-xs texto-2">
-                      {r.titulo}
-                    </span>
-                  ) : null}
+                  <ConFoto sku={r.sku}>
+                    <span className="font-medium">{r.sku}</span>
+                    {r.titulo ? (
+                      <span className="block text-xs texto-2">
+                        {r.titulo}
+                      </span>
+                    ) : null}
+                  </ConFoto>
                   {!r.contado ? (
                     <span className="block text-xs" style={{ color: "var(--estado-alerta)" }}>
                       sin conteo inicial: no se publica a TikTok hasta una entrada o un ajuste

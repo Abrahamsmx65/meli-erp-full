@@ -7,6 +7,7 @@ import { marcarRefrescando } from "@/lib/servicios/marca-refresco";
 import { FiltroFechas } from "@/components/filtro-fechas";
 import { Ficha } from "@/components/tiles";
 import { Cifras, Encabezado, Pagina, Seccion, SinCuenta } from "@/components/ui/pagina";
+import { ConFoto } from "@/components/ui/foto-modelo";
 import { OrigenVentasTikTok } from "@/components/origen-ventas-tiktok";
 import { FuentesVentaTikTok } from "@/components/fuentes-venta-tiktok";
 import { cargarFuentesDeVenta } from "@/lib/servicios/tiktok-fuentes";
@@ -191,7 +192,9 @@ export default async function VentasTikTok({
                         <tr key={m.modelo} className="align-top">
                           <td>
                             <details>
-                              <summary className="cursor-pointer font-medium">{m.modelo}</summary>
+                              <summary className="cursor-pointer font-medium">
+                                <ConFoto modelo={m.modelo}>{m.modelo}</ConFoto>
+                              </summary>
                               <ul className="mt-1 text-xs texto-2">
                                 {m.tallas.map((t) => (
                                   <li key={t.sku} className="flex justify-between gap-3">
@@ -307,7 +310,15 @@ export default async function VentasTikTok({
                             {m.creadoEn ? new Date(m.creadoEn).toLocaleString("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" }) : ""}
                           </td>
                           <td className="font-medium">{m.orderId}</td>
-                          <td>{m.skus.join(", ")}</td>
+                          <td>
+                            <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+                              {m.skus.map((s: string, i: number) => (
+                                <ConFoto key={`${s}-${i}`} sku={s} tamano={20}>
+                                  {s}
+                                </ConFoto>
+                              ))}
+                            </span>
+                          </td>
                           <td className="texto-2">{m.destinatario ?? ""}</td>
                           <td>{NOMBRE_ESTADO[m.estado ?? ""] ?? m.estado}</td>
                         </tr>

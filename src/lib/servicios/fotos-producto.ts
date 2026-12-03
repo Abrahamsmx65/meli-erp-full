@@ -9,6 +9,9 @@
  *    (`amazon_padres`). Las publicaciones activas primero.
  *  · Respaldo del modelo: la primera foto del producto de TikTok
  *    (`tienda_productos`).
+ *  · Y al final la foto de MELI por color (`fotos-meli:items`, la lee el
+ *    cron de fotos de MELI): desde el 3-dic-2026 todo modelo publicado en
+ *    MELI tiene foto aunque Amazon y TikTok no la tengan.
  *  · Se rearma al final de cada lectura del catálogo de Amazon (cron de la
  *    tienda) y la pantalla lo sirve aunque esté viejo (`servirConCacheApp`);
  *    solo sin renglón se calcula en el clic (~3 lecturas).
@@ -18,6 +21,7 @@ import { clienteAdmin } from "../supabase/admin";
 import { partirSkuAmazon, esModeloDeCalzado } from "../tiktok/publicar";
 import { armarMapaFotos, type FotoDeColor, type MapaFotos } from "../fotos/producto";
 import { guardarCacheApp, leerCacheAppGuardado, servirConCacheApp } from "./cache-app";
+import { respaldoMeliCalzado } from "./fotos-meli";
 
 export const CLAVE_FOTOS_PRODUCTO = "fotos-producto";
 const CLAVE_FICHAS = "catalogo-amazon:asins";
@@ -26,7 +30,7 @@ const EDAD_MAX_MS = 6 * 3_600_000;
 const MAPA_VACIO: MapaFotos = { modelos: {}, colores: {} };
 
 export async function calcularFotosProducto(admin: any, accountId: string): Promise<MapaFotos> {
-  const [listings, padres, fichas, tienda] = await Promise.all([
+  const [listings, padres, fichas, tienda, meli] = await Promise.all([
     traerTodo<any>(admin, "amazon_listings", "seller_sku, asin, estado", (q) => q.order("seller_sku", { ascending: true })),
     traerTodo<any>(admin, "amazon_padres", "asin, imagen_url", (q) => q.not("imagen_url", "is", null).order("asin", { ascending: true })).catch(
       () => [] as any[],
@@ -35,6 +39,7 @@ export async function calcularFotosProducto(admin: any, accountId: string): Prom
     traerTodo<any>(admin, "tienda_productos", "modelo, imagenes, activo", (q) =>
       q.eq("account_id", accountId).order("modelo", { ascending: true }),
     ).catch(() => [] as any[]),
+    respaldoMeliCalzado(admin, accountId).catch(() => [] as FotoDeColor[]),
   ]);
   const asins = fichas && fichas.estado === "encontrado" ? (fichas.valor.datos?.asins ?? {}) : {};
   const padrePorAsin = new Map<string, string>();
@@ -54,7 +59,7 @@ export async function calcularFotosProducto(admin: any, accountId: string): Prom
       modelo: String(t.modelo ?? ""),
       url: Array.isArray(t.imagenes) ? t.imagenes.find((u: unknown) => typeof u === "string" && u.startsWith("http")) : null,
     }));
-  return armarMapaFotos(colores, respaldo);
+  return armarMapaFotos(colores, respaldo, meli);
 }
 
 /** Lo llama el fondo (lectura del catálogo de Amazon) para dejarlo listo. */

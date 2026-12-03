@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import localFont from "next/font/local";
 import { codificar128 } from "@/lib/etiquetas/code128";
 import { Aviso } from "@/components/ui/pagina";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 // Las MISMAS letras que los PDF del paquete de la fábrica (extraídas de las
 // fuentes embebidas): Roboto Condensed Bold para MELI y Open Sans Condensed
@@ -588,7 +589,9 @@ export function Etiquetas({
             <tbody>
               {lista.map((e) => (
                 <tr key={e.sku}>
-                  <td className="font-medium">{e.sku}</td>
+                  <td className="font-medium">
+                    <ConFoto sku={e.sku}>{e.sku}</ConFoto>
+                  </td>
                   <td className="cifra">
                     {e.codigoFull ?? (
                       <span style={{ color: "var(--estado-critico)" }}>—</span>

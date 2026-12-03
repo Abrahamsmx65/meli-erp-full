@@ -1,6 +1,7 @@
 import type { LiveGuardado } from "@/lib/servicios/tiktok-lives";
 import { NOMBRE_CUENTA, ventaEnPesos } from "@/lib/tiktok/lives";
 import { Seccion } from "@/components/ui/pagina";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 function n(x: number): string {
   return Math.round(x).toLocaleString("es-MX");
@@ -186,7 +187,9 @@ function DetalleLive({ live }: { live: LiveGuardado }) {
             <tbody>
               {live.productos.map((pr) => (
                 <tr key={pr.productId}>
-                  <td title={pr.productId}>{pr.nombre ?? pr.productId}</td>
+                  <td title={pr.productId}>
+                    <ConFoto modelo={pr.nombre?.match(/\b[A-Z]{2,3}\d{3,4}\b/i)?.[0]?.toUpperCase() ?? null}>{pr.nombre ?? pr.productId}</ConFoto>
+                  </td>
                   <td className="num">{n(pr.piezas)}</td>
                   <td className="num">{pesos(pr.gmv)}</td>
                   <td className="num">{n(pr.pedidos || pr.pedidosSku)}</td>

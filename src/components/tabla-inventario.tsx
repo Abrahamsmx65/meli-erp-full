@@ -3,6 +3,7 @@
 import { Fragment, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { filtrarBodega, textoBusquedaBodega } from "@/lib/reporte/filtro";
 import { BotonDescarga } from "@/components/ui/boton-descarga";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 /**
  * El renglón que la vista de Bodega de verdad pinta: 7 campos, no los 13 de
@@ -162,7 +163,9 @@ export function TablaInventario({
               return (
                 <Fragment key={r.sku}>
                   <tr>
-                    <td className="text-sm font-medium">{r.modelo}</td>
+                    <td className="text-sm font-medium">
+                      <ConFoto modelo={r.modelo} color={r.color}>{r.modelo}</ConFoto>
+                    </td>
                     <td className="text-sm">{r.color}</td>
                     <td className="num cifra text-sm">{r.talla}</td>
                     <td className="num cifra">{r.enBodega ? n(r.enBodega) : "—"}</td>

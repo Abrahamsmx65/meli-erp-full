@@ -1,4 +1,5 @@
 import { clienteServidor } from "@/lib/supabase/server";
+import { ConFoto } from "@/components/ui/foto-modelo";
 import { credencialesApp, cuentaActiva, leerParametros, textoDeMultiplos } from "@/lib/yapanizcel/cuenta";
 import { todo } from "@/lib/yapanizcel/db";
 import { BotonSincronizar, FormularioParametros, SubirCostos } from "@/components/yapanizcel/acciones";
@@ -84,7 +85,7 @@ export default async function AjustesYz({ searchParams }: { searchParams: Promis
                 <div className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-4">
                   {costos.map((c) => (
                     <div key={c.modelo} className="num flex justify-between">
-                      <span>{c.etiqueta ?? c.modelo}</span>
+                      <ConFoto modelo={c.modelo} tamano={20}>{c.etiqueta ?? c.modelo}</ConFoto>
                       <span>${Number(c.costo).toLocaleString("es-MX", { maximumFractionDigits: 2 })}</span>
                     </div>
                   ))}

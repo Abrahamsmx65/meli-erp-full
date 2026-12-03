@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import type { EstadoVentasReales, Medida, ModeloRevisado, VarianteRevisada } from "@/lib/servicios/costos-envio";
 import { Aviso } from "@/components/ui/pagina";
+import { ConFoto, FotoModelo } from "@/components/ui/foto-modelo";
 
 /**
  * Pantalla de costos de envío: qué publicaciones están mal medidas en MELI y
@@ -65,7 +66,9 @@ function UltimosCobros({ real }: { real: VarianteRevisada["envioReal"] }) {
 function Renglon({ v, malo }: { v: VarianteRevisada; malo: boolean }) {
   return (
     <tr>
-      <td className="text-sm font-medium">{v.sku}</td>
+      <td className="text-sm font-medium">
+        <ConFoto sku={v.sku} tamano={24}>{v.sku}</ConFoto>
+      </td>
       <td className="cifra text-xs texto-2">
         {v.inventoryId ?? "—"}
       </td>
@@ -402,6 +405,7 @@ export function CostosEnvio({
         return (
           <section key={m.modelo} className="tarjeta overflow-hidden">
             <header className="flex flex-wrap items-center gap-3 border-b p-4 hairline">
+              <FotoModelo modelo={m.modelo} tamano={36} />
               <h2 className="seccion-titulo">{m.modelo}</h2>
               <span className="text-sm texto-2">
                 caja real <span className="cifra">{caja(m.medidaReal)}</span> cm según{" "}

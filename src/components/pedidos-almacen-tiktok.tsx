@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ClipboardList, Eye, FileSpreadsheet, Save } from "lucide-react";
 import { Aviso, Cifras, Seccion } from "@/components/ui/pagina";
+import { ConFoto } from "@/components/ui/foto-modelo";
 import { Ficha } from "./tiles";
 import type { ResumenPedidoGuardado } from "@/lib/servicios/tiktok-pedidos-almacen";
 
@@ -242,7 +243,9 @@ function ModeloFila({ m, renglones, abierto, alternar }: { m: any; renglones: an
   return (
     <>
       <tr className="cursor-pointer hairline" onClick={alternar}>
-        <td className="px-4 py-2 font-semibold">{m.modelo}</td>
+        <td className="px-4 py-2 font-semibold">
+          <ConFoto modelo={m.modelo}>{m.modelo}</ConFoto>
+        </td>
         <td className="px-2 py-2 text-right cifra">{m.skus}</td>
         <td className="px-2 py-2 text-right cifra">{n(m.vendidos)}</td>
         <td className="px-2 py-2 text-right cifra font-semibold">{n(m.pedir)}</td>
@@ -266,7 +269,9 @@ function ModeloFila({ m, renglones, abierto, alternar }: { m: any; renglones: an
               <tbody>
                 {renglones.map((r: any) => (
                   <tr key={r.sku} className="hairline">
-                    <td className="py-1">{r.sku}</td>
+                    <td className="py-1">
+                      <ConFoto sku={r.sku} tamano={22}>{r.sku}</ConFoto>
+                    </td>
                     <td className="py-1 text-right cifra">{r.vendidos}</td>
                     <td className="py-1 text-right cifra">{r.disponible}</td>
                     <td className="py-1 text-right cifra">{r.diasCobertura == null ? "—" : Math.round(r.diasCobertura)}</td>

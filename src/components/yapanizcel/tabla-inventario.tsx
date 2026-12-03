@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { estiloInput } from "./comunes";
+import { ConFoto } from "@/components/ui/foto-modelo";
 import { coincideEnSku, coincideRenglon, normalizarBusqueda } from "@/lib/yapanizcel/inventario-busqueda";
 
 export interface RenglonInv {
@@ -225,7 +226,7 @@ function DisenoFilas({
             <span aria-hidden="true" className="text-xs texto-tenue">
               {abierto ? "▾" : "▸"}
             </span>
-            {d.diseno}
+            <ConFoto modelo={d.diseno}>{d.diseno}</ConFoto>
             <span className="text-xs font-normal texto-tenue">
               {d.skus.length} SKUs
             </span>
@@ -237,7 +238,9 @@ function DisenoFilas({
         ? d.skus.map((r) => (
             <tr key={r.skuMeli} className="border-t" style={{ borderColor: "var(--grid)" }}>
               <td className="px-3 py-1.5 pl-12">
-                <span className="num font-medium">{r.skuMeli}</span>
+                <ConFoto sku={r.skuMeli}>
+                  <span className="num font-medium">{r.skuMeli}</span>
+                </ConFoto>
                 {r.titulo ? (
                   <span className="ml-2 hidden text-xs md:inline texto-tenue" title={r.titulo}>
                     {r.titulo.length > 60 ? `${r.titulo.slice(0, 60)}…` : r.titulo}

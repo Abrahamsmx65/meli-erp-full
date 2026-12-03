@@ -62,7 +62,7 @@ export function CorteVista({
   hoy: string;
   e: EstadoResultados;
   cortes: CorteGuardado[];
-  /** Fotos de producto (`fotos-producto`) para la tabla por modelo; solo calzado. */
+  /** Fotos de producto (`fotos-producto`) para la tabla por modelo; sin ellas (fundas) la busca el navegador. */
   fotos?: MapaFotos | null;
 }) {
   const corteDelMes = cortes.find((c) => c.periodo === periodo) ?? null;
@@ -265,7 +265,7 @@ export function CorteVista({
                         {e.porModelo.map((m) => (
                           <tr key={m.modelo}>
                             <td className="font-medium">
-                              {fotos ? <ModeloConFoto modelo={m.modelo} url={fotoDeProducto(fotos, m.modelo)} /> : m.modelo}
+                              <ModeloConFoto modelo={m.modelo} url={fotos ? fotoDeProducto(fotos, m.modelo) : null} />
                             </td>
                             <td className="texto-2">{m.categoria ?? "—"}</td>
                             <td className="num cifra">{n(m.unidades)}</td>

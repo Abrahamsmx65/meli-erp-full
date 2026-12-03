@@ -11,6 +11,12 @@ import type { Borrador, AjustesPedidos, OpcionFabrica } from "@/lib/servicios/pe
 import type { LineaBorrador } from "@/lib/pedidos-china/armar";
 import { totalesDeBorrador } from "@/lib/pedidos-china/armar";
 import { confirmar } from "@/components/ui/confirmar";
+import { ConFoto } from "@/components/ui/foto-modelo";
+
+/** El primer modelo del nombre del borrador («GT180, GT181» → GT180) para su foto. */
+function primerModelo(nombre: string | null | undefined): string {
+  return String(nombre ?? "").split(/[,\s]+/).filter(Boolean)[0] ?? "";
+}
 
 type Moneda = "USD" | "RMB";
 
@@ -222,7 +228,9 @@ function FilaConfirmado({
   return (
     <tr>
       <td className="font-medium">{b.pedido}</td>
-      <td>{b.modelo}</td>
+      <td>
+        <ConFoto modelo={primerModelo(b.modelo)}>{b.modelo}</ConFoto>
+      </td>
       <td className="text-xs">{b.proveedor ?? "—"}</td>
       <td className="num cifra">{n(b.totales.cajas)}</td>
       <td className="num cifra">{n(b.totales.pares)}</td>
@@ -366,7 +374,8 @@ function TarjetaBorrador({
                 if (e.key === "Enter") (e.target as HTMLInputElement).blur();
               }}
             />
-            <span>· {b.modelo}</span>
+            <span>·</span>
+            <ConFoto modelo={primerModelo(b.modelo)}>{b.modelo}</ConFoto>
           </h2>
           {familia ? (
             <div className="texto-2 text-xs">Familia: {[...new Set(lineas.map((l) => l.modelo).filter(Boolean))].join(", ")}</div>
@@ -449,9 +458,19 @@ function TarjetaBorrador({
               const t = totalesDeBorrador([l]);
               return (
                 <tr key={i}>
-                  {familia ? <td className="font-medium">{l.modelo}</td> : null}
+                  {familia ? (
+                    <td className="font-medium">
+                      <ConFoto modelo={l.modelo} color={l.color}>{l.modelo}</ConFoto>
+                    </td>
+                  ) : null}
                   <td>
-                    <input className="w-36" value={l.color} onChange={(e) => cambiarLinea(i, { color: e.target.value.toUpperCase() })} />
+                    {familia ? (
+                      <input className="w-36" value={l.color} onChange={(e) => cambiarLinea(i, { color: e.target.value.toUpperCase() })} />
+                    ) : (
+                      <ConFoto modelo={primerModelo(b.modelo)} color={l.color} tamano={24}>
+                        <input className="w-36" value={l.color} onChange={(e) => cambiarLinea(i, { color: e.target.value.toUpperCase() })} />
+                      </ConFoto>
+                    )}
                     {l.colorNuevo ? (
                       <div className="text-[10px] font-semibold uppercase" style={{ color: "var(--acento)" }} title="Color nuevo: no existe en MELI todavía; va marcado en el Excel">
                         Nuevo

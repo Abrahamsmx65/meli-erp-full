@@ -15,6 +15,7 @@ import {
 } from "@/lib/tiktok/devoluciones";
 import type { DevolucionGuardada } from "@/lib/servicios/tiktok-devoluciones";
 import { confirmar as preguntar } from "@/components/ui/confirmar";
+import { ConFoto, FotoModelo } from "@/components/ui/foto-modelo";
 
 const TITULOS: Record<GrupoDevolucion, string> = {
   por_recibir: "Por recibir: el cliente ya la mandó, falta confirmar el paquete",
@@ -204,7 +205,10 @@ function Renglon({ d, ahora, abierta }: { d: DevolucionGuardada; ahora: number; 
     <details open={abierta} className="px-4 py-3">
       <summary className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 text-sm">
         <span className="font-mono font-semibold">{d.orderId}</span>
-        <span>{d.renglones.map((r) => r.sku ?? r.sellerSku ?? "(sin SKU)").join(", ")}</span>
+        <span className="inline-flex items-center gap-2">
+          <FotoModelo sku={d.renglones[0]?.sku ?? d.renglones[0]?.sellerSku ?? null} tamano={24} />
+          {d.renglones.map((r) => r.sku ?? r.sellerSku ?? "(sin SKU)").join(", ")}
+        </span>
         <span style={{ color: "var(--ink-2)" }}>{d.renglones.length} {d.renglones.length === 1 ? "par" : "pares"}</span>
         {d.guia ? (
           <span className="font-mono" style={{ color: "var(--ink-2)" }}>
@@ -236,6 +240,7 @@ function Renglon({ d, ahora, abierta }: { d: DevolucionGuardada; ahora: number; 
               return (
                 <li key={r.returnLineItemId} className="flex items-center gap-1">
                   {dec?.destino === "basura" ? <Trash2 size={14} /> : <PackageCheck size={14} />}
+                  <FotoModelo sku={r.sku ?? r.sellerSku ?? null} tamano={22} />
                   {r.sku ?? r.sellerSku}: {dec?.destino === "basura" ? "se tiró" : dec ? "volvió al stock" : "sin decisión"}
                 </li>
               );
@@ -245,7 +250,11 @@ function Renglon({ d, ahora, abierta }: { d: DevolucionGuardada; ahora: number; 
           <div className="flex flex-col gap-2">
             {d.renglones.map((r) => (
               <div key={r.returnLineItemId} className="flex flex-wrap items-center gap-3">
-                <span className="w-56 font-mono">{r.sku ?? <span style={{ color: "var(--estado-critico)" }}>{r.sellerSku ?? r.skuId} · sin SKU del ERP</span>}</span>
+                <span className="w-56 font-mono">
+                  <ConFoto sku={r.sku ?? r.sellerSku ?? null} tamano={24}>
+                    {r.sku ?? <span style={{ color: "var(--estado-critico)" }}>{r.sellerSku ?? r.skuId} · sin SKU del ERP</span>}
+                  </ConFoto>
+                </span>
                 <label className="flex items-center gap-1">
                   <input type="radio" name={`dest-${d.returnId}-${r.returnLineItemId}`} checked={decisiones[r.returnLineItemId] === "stock"} onChange={() => setDecisiones({ ...decisiones, [r.returnLineItemId]: "stock" })} />
                   <PackageCheck size={14} /> Vuelve al stock

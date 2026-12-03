@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { LineaPlan, MotivoNoEnviar } from "@/lib/yapanizcel/plan";
 import type { EnvioRegistrado } from "@/lib/yapanizcel/envios";
 import { estiloInput } from "./comunes";
+import { ConFoto } from "@/components/ui/foto-modelo";
 import { confirmar } from "@/components/ui/confirmar";
 
 const MOTIVO: Record<MotivoNoEnviar, string> = {
@@ -207,7 +208,9 @@ export function PlanEnvios({ lineas, multiplo, envios }: { lineas: LineaPantalla
               return [
                 encabezado,
                 <tr key={l.sku} className="border-t" style={{ borderColor: "var(--grid)" }}>
-                  <td className="num px-3 py-1.5 font-medium">{l.sku}</td>
+                  <td className="num px-3 py-1.5 font-medium">
+                    <ConFoto sku={l.sku}>{l.sku}</ConFoto>
+                  </td>
                   <td className="max-w-[260px] truncate px-3 py-1.5 texto-2" title={l.titulo ?? ""}>
                     {l.titulo ?? ""}
                   </td>

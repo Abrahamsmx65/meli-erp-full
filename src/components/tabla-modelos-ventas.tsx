@@ -49,7 +49,7 @@ export function TablaModelosVentas({
   desde: string;
   hasta: string;
   inicial: PaginaTablaVentas;
-  /** MODELO → foto (`fotos-producto`, ya masticado); sin él, la tabla va sin fotos. */
+  /** MODELO → foto (`fotos-producto`, ya masticado); sin él, la foto la busca el navegador en el mapa completo. */
   fotos?: Record<string, string> | null;
 }) {
   const [busqueda, setBusqueda] = useState("");
@@ -171,7 +171,7 @@ export function TablaModelosVentas({
               return (
                 <tr key={f.modelo}>
                   <td className="font-medium">
-                    {mapaFotos ? <ModeloConFoto modelo={f.modelo} url={fotoDeProducto(mapaFotos, f.modelo)} /> : f.modelo}
+                    <ModeloConFoto modelo={f.modelo} url={mapaFotos ? fotoDeProducto(mapaFotos, f.modelo) : null} />
                   </td>
                   <td style={{ color: f.categoria ? "var(--ink-2)" : "var(--ink-muted)" }}>{f.categoria ?? "Sin categoría"}</td>
                   <td className="num cifra">{f.colores}</td>

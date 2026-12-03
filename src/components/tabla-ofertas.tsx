@@ -1,6 +1,7 @@
 import type { RenglonOferta } from "@/lib/precios/ofertas-aporte";
 import type { PromocionResumen } from "@/lib/servicios/ofertas-meli";
 import { Tabla, Vacio } from "@/components/ui/pagina";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 const din = (x: number | null | undefined) =>
   x == null || !Number.isFinite(x) ? "—" : "$" + x.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -33,7 +34,7 @@ export function TablaOfertas({ renglones, etiqueta = "Modelo", precio = "PV norm
         <tbody>
           {renglones.map((r) => (
             <tr key={`${r.itemId}|${r.promoId}`}>
-              <td className="cifra">{r.modelo ?? "—"}</td>
+              <td className="cifra">{r.modelo ? <ConFoto modelo={r.modelo}>{r.modelo}</ConFoto> : "—"}</td>
               <td className="cifra">{r.itemId}</td>
               <td>{r.nombre}</td>
               <td className="num cifra">{din(r.precio)}</td>

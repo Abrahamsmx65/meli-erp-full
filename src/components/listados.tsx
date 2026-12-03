@@ -10,6 +10,7 @@ import type {
 } from "@/lib/servicios/listados";
 import { Aviso } from "@/components/ui/pagina";
 import { confirmar } from "@/components/ui/confirmar";
+import { ConFoto, FotoModelo } from "@/components/ui/foto-modelo";
 
 /**
  * Buscador de agrupadores + comparador de atributos + unificación.
@@ -205,9 +206,11 @@ export function Listados({ agrupadores }: { agrupadores: AgrupadorConocido[] }) 
       {grupo ? (
         <>
           <div className="flex flex-wrap items-center gap-3 text-sm texto-2">
-            <span className="seccion-titulo">
-              {grupo.agrupador}
-            </span>
+            <ConFoto modelo={grupo.agrupador} tamano={32}>
+              <span className="seccion-titulo">
+                {grupo.agrupador}
+              </span>
+            </ConFoto>
             <span>
               {grupo.items.length} publicaciones ·{" "}
               {grupo.items.reduce((s, i) => s + i.variantes.length, 0)} variantes
@@ -504,6 +507,7 @@ function TarjetaItem({ item, diferencias }: { item: ItemListado; diferencias: Di
   return (
     <section className="tarjeta overflow-hidden">
       <header className="flex flex-wrap items-center gap-2 border-b p-4 hairline">
+        <FotoModelo sku={item.variantes.find((v) => v.sku)?.sku ?? null} tamano={36} />
         <span className="text-sm font-semibold">
           {item.permalink ? (
             <a href={item.permalink} target="_blank" rel="noreferrer" className="underline">
@@ -571,7 +575,9 @@ function TarjetaItem({ item, diferencias }: { item: ItemListado; diferencias: Di
               {item.variantes.map((v) => (
                 <tr key={v.variationId}>
                   <td className="cifra font-medium">{v.talla ?? "—"}</td>
-                  <td className="cifra text-xs">{v.sku ?? "—"}</td>
+                  <td className="cifra text-xs">
+                    {v.sku ? <ConFoto sku={v.sku} tamano={22}>{v.sku}</ConFoto> : "—"}
+                  </td>
                   <td className="text-xs texto-2">
                     {v.combinacion || "—"}
                   </td>

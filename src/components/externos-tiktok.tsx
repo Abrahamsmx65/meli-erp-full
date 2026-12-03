@@ -11,6 +11,10 @@ import { coincidePublicacion, nombreDeVendedor, type PublicacionParaLigar } from
 import type { RenglonStockExterno } from "@/lib/servicios/tiktok-externos";
 import { filtrarInventario, ordenarPorSku } from "@/lib/tiktok/inventario-vista";
 import { confirmar } from "@/components/ui/confirmar";
+import { ConFoto } from "@/components/ui/foto-modelo";
+
+/** El SKU de un vendedor externo sin su prefijo («D-», «S-»), para buscar la foto. */
+const skuSinPrefijo = (sku: string) => sku.replace(/^[A-Z]-(?=[A-Z]{1,4}\d)/i, "");
 
 const ESTADOS: Record<string, string> = {
   ACTIVATE: "activa",
@@ -167,7 +171,9 @@ export function ExternosTikTok({
             <tbody>
               {stockVisible.map((r) => (
                 <tr key={r.sku}>
-                  <td className="cifra text-xs">{r.sku}</td>
+                  <td className="cifra text-xs">
+                    <ConFoto sku={skuSinPrefijo(r.sku)} tamano={24}>{r.sku}</ConFoto>
+                  </td>
                   <td className="text-xs">
                     {r.titulo ?? ""}
                     {r.estado && r.estado !== "ACTIVATE" ? <span className="chip ml-2">{ESTADOS[r.estado] ?? r.estado}</span> : null}
@@ -224,8 +230,10 @@ export function ExternosTikTok({
             {visibles.map((p) => (
               <tr key={p.productId}>
                 <td>
-                  <div className="text-sm">{p.titulo}</div>
-                  <div className="cifra text-xs texto-tenue">{p.productId}</div>
+                  <ConFoto sku={p.sellerSkus[0] ? skuSinPrefijo(p.sellerSkus[0]) : null}>
+                    <div className="text-sm">{p.titulo}</div>
+                    <div className="cifra text-xs texto-tenue">{p.productId}</div>
+                  </ConFoto>
                 </td>
                 <td className="text-xs">{ESTADOS[p.estado] ?? p.estado}</td>
                 <td className="num">{p.skus}</td>

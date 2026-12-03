@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { RenglonBodega } from "@/lib/yapanizcel/inventario";
 import type { NivelAmarre } from "@/lib/yapanizcel/sku";
 import { estiloInput } from "./comunes";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 const ETIQUETA: Record<NivelAmarre, string> = {
   manual: "Manual",
@@ -187,7 +188,9 @@ export function TablaSkus({ renglones }: { renglones: RenglonBodega[] }) {
               const valorManual = manual[r.skuBodega] ?? "";
               return (
                 <tr key={r.skuBodega} className="border-t align-top" style={{ borderColor: "var(--grid)" }}>
-                  <td className="num px-3 py-2 font-medium">{r.skuBodega}</td>
+                  <td className="num px-3 py-2 font-medium">
+                    <ConFoto sku={r.skuMeli || r.skuBodega}>{r.skuBodega}</ConFoto>
+                  </td>
                   <td className="px-3 py-2 texto-2">
                     {r.hoja ?? ""}
                   </td>

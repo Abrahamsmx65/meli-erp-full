@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { GrupoDiseno } from "@/lib/yapanizcel/listados";
 import type { ResultadoUnificacion } from "@/lib/servicios/listados";
 import { estiloInput } from "./comunes";
+import { ConFoto } from "@/components/ui/foto-modelo";
 import { confirmar } from "@/components/ui/confirmar";
 
 const ESTADOS: Record<string, { texto: string; color: string }> = {
@@ -265,7 +266,7 @@ export function ListadosYz({ disenos }: { disenos: { diseno: string; publicacion
                         <tbody>
                           {it.variantes.map((v) => (
                             <tr key={v.variationId} className="border-t align-top" style={{ borderColor: "var(--grid)" }}>
-                              <td className="num px-2 py-1">{v.sku ?? <span className="texto-tenue">sin SKU</span>}</td>
+                              <td className="num px-2 py-1">{v.sku ? <ConFoto sku={v.sku}>{v.sku}</ConFoto> : <span className="texto-tenue">sin SKU</span>}</td>
                               <td className="px-2 py-1">{v.combinacion}</td>
                               <td className="num px-2 py-1 text-right">{v.stock ?? "—"}</td>
                               <td className="px-2 py-1">

@@ -4,6 +4,7 @@ import { Fragment, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ContenedorVista, CostoModeloVista } from "@/lib/servicios/costeo";
 import { confirmar } from "@/components/ui/confirmar";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 function pesos(x: number | null | undefined, dec = 2): string {
   if (x == null || !Number.isFinite(x)) return "—";
@@ -164,7 +165,9 @@ export function CostosPorModelo({ modelos }: { modelos: CostoModeloVista[] }) {
               const d = diferencia(m);
               return (
                 <tr key={m.modelo}>
-                  <td className="font-medium">{m.modelo}</td>
+                  <td className="font-medium">
+                    <ConFoto modelo={m.modelo}>{m.modelo}</ConFoto>
+                  </td>
                   <td className="texto-2">{m.categoria ?? "—"}</td>
                   <td className="num cifra">
                     {m.existencias == null ? "—" : m.existencias.toLocaleString("es-MX")}
@@ -388,7 +391,9 @@ function EditorContenedor({ c, onListo }: { c: ContenedorVista; onListo: () => v
             <tbody>
               {c.modelos.map((m) => (
                 <tr key={m.modelo}>
-                  <td>{m.modelo}</td>
+                  <td>
+                    <ConFoto modelo={m.modelo} tamano={24}>{m.modelo}</ConFoto>
+                  </td>
                   <td className="num cifra">{m.pares.toLocaleString("es-MX")}</td>
                   <td className="num cifra">{m.usdPar == null ? "—" : m.usdPar.toFixed(2)}</td>
                   <td className="num cifra">{m.cbm == null ? "—" : m.cbm.toFixed(2)}</td>

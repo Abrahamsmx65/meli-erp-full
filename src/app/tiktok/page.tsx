@@ -11,6 +11,7 @@ import { armarFamiliasTikTok } from "@/lib/tiktok/familias";
 import { Ficha } from "@/components/tiles";
 import { Pestanas } from "@/components/ui/pestanas";
 import { Aviso, Cifras, Encabezado, Pagina, Seccion, SinCuenta, Tabla } from "@/components/ui/pagina";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 export const dynamic = "force-dynamic";
 
@@ -178,7 +179,9 @@ export default async function TikTok({
                       {p.movimientos.map((m) => (
                         <tr key={m.id}>
                           <td className="texto-2">{cuando(m.fecha)}</td>
-                          <td className="font-medium">{m.sku}</td>
+                          <td className="font-medium">
+                            <ConFoto sku={m.sku} tamano={22}>{m.sku}</ConFoto>
+                          </td>
                           <td>{NOMBRE_TIPO[m.tipo] ?? m.tipo}</td>
                           <td
                             className="num cifra"
@@ -229,9 +232,11 @@ function ListaSkusSinPublicacion({ renglones }: { renglones: RenglonTikTok[] }) 
     <div className="mt-1 text-xs">
       <div className="flex flex-wrap gap-x-3 gap-y-1">
         {renglones.slice(0, TOPE).map((r) => (
-          <span key={r.sku} className="cifra">
-            {r.sku} <b>×{r.saldo}</b>
-          </span>
+          <ConFoto key={r.sku} sku={r.sku} tamano={20}>
+            <span className="cifra">
+              {r.sku} <b>×{r.saldo}</b>
+            </span>
+          </ConFoto>
         ))}
         {renglones.length > TOPE ? <span className="texto-2">y {renglones.length - TOPE} más</span> : null}
       </div>

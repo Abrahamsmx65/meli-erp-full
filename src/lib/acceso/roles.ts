@@ -37,6 +37,8 @@ const PREFIJOS_TIKTOK = [
   "/login",
   "/auth",
   "/api/salir",
+  // Las fotos de producto se enseñan en sus pantallas también (3-dic-2026).
+  "/api/fotos",
 ];
 
 /**

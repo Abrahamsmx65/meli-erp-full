@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Aviso } from "@/components/ui/pagina";
+import { FotoModelo } from "@/components/ui/foto-modelo";
 
 /** Un color del pedido que MELI no tiene como está escrito, con lo que MELI sí tiene. */
 export interface ColorFantasma {
@@ -115,7 +116,8 @@ export function LigarColores({
               return (
                 <li key={k} className="rounded-lg border p-3" style={{ borderColor: hecho ? "var(--exito-texto)" : "var(--estado-critico)" }}>
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <div>
+                    <div className="flex flex-wrap items-center gap-x-1">
+                      <FotoModelo modelo={f.modelo} tamano={28} />
                       <span className="font-semibold">{f.modelo}</span>{" "}
                       <span className="font-medium" style={{ color: hecho ? "var(--exito-texto)" : "var(--estado-critico)" }}>
                         {f.color}
@@ -198,6 +200,7 @@ export function LigarColores({
                 const k = `q:${clave(l)}`;
                 return (
                   <li key={k} className="flex flex-wrap items-center gap-2">
+                    <FotoModelo modelo={l.modelo} color={l.colorMeli ?? l.color} tamano={24} />
                     <span className="font-medium">{l.modelo}</span> {l.color}
                     <span className="texto-tenue">→</span>
                     <span style={{ color: l.colorMeli ? "var(--exito-texto)" : "var(--ink-2)" }}>

@@ -2,6 +2,7 @@
 
 import { Fragment, useMemo, useState } from "react";
 import { BarraCobertura } from "./tiles";
+import { FotoModelo } from "@/components/ui/foto-modelo";
 
 interface Renglon {
   modelo: string;
@@ -143,11 +144,16 @@ export function TablaCompras({
                     style={{ cursor: "pointer" }}
                   >
                     <td className="font-medium">
-                      {r.modelo}
-                      <span style={{ color: "var(--ink-2)" }}> · {r.color || "—"}</span>
-                      <div className="text-[11px]" style={{ color: "var(--ink-muted)" }}>
-                        {r.tallas} tallas
-                        {r.paresPorCaja ? ` · ${r.paresPorCaja} pares/caja` : " · sin corrida"}
+                      <div className="flex items-start gap-2">
+                        <FotoModelo modelo={r.modelo} color={r.color} tamano={28} />
+                        <div className="min-w-0">
+                          {r.modelo}
+                          <span style={{ color: "var(--ink-2)" }}> · {r.color || "—"}</span>
+                          <div className="text-[11px]" style={{ color: "var(--ink-muted)" }}>
+                            {r.tallas} tallas
+                            {r.paresPorCaja ? ` · ${r.paresPorCaja} pares/caja` : " · sin corrida"}
+                          </div>
+                        </div>
                       </div>
                     </td>
                     <td className="num cifra">{n(r.ventaMes)}</td>

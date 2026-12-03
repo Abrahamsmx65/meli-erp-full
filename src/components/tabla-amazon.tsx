@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { PERIODOS, type RenglonAmazon } from "@/lib/servicios/amazon";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 function n(x: number): string {
   return Math.round(x).toLocaleString("es-MX");
@@ -159,7 +160,9 @@ export function TablaAmazon({
           <tbody>
             {renglones.map((r) => (
               <tr key={r.sku}>
-                <td className="whitespace-nowrap font-medium">{r.sku}</td>
+                <td className="whitespace-nowrap font-medium">
+                  <ConFoto sku={r.sku}>{r.sku}</ConFoto>
+                </td>
                 <td className="max-w-[22rem] truncate" title={r.titulo ?? undefined}>
                   {r.titulo ?? <span style={{ color: "var(--ink-muted)" }}>—</span>}
                 </td>

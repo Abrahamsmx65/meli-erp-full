@@ -6,6 +6,7 @@ import { RefreshCw } from "lucide-react";
 import { Aviso, Vacio } from "@/components/ui/pagina";
 import { NOMBRE_ESTADO, type EstadoTienda, type PedidoTienda } from "@/lib/tienda/estados";
 import { confirmar } from "@/components/ui/confirmar";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 const ORDEN: EstadoTienda[] = ["pagado", "sin_stock", "pendiente_pago", "enviado", "entregado", "cancelado", "expirado"];
 
@@ -146,7 +147,9 @@ export function PedidosTienda({
           <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
             {porSurtir.map(([sku, n]) => (
               <span key={sku}>
-                <span className="num">{sku}</span> ×{n}
+                <ConFoto sku={sku} tamano={22}>
+                  <span className="num">{sku}</span> ×{n}
+                </ConFoto>
               </span>
             ))}
           </div>
@@ -201,10 +204,10 @@ export function PedidosTienda({
                 <ul className="flex flex-col gap-1">
                   {p.items.map((it, i) => (
                     <li key={i} className="flex items-center justify-between gap-2">
-                      <span>
+                      <ConFoto sku={it.skuInterno} tamano={22}>
                         <span className="num">{it.skuInterno}</span>
                         <span className="texto-2"> · {[it.color, it.talla].filter(Boolean).join(" / ")}</span>
-                      </span>
+                      </ConFoto>
                       <span className="num">
                         ×{it.cantidad} · {pesos(it.precio)}
                       </span>

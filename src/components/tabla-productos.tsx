@@ -3,6 +3,7 @@
 import { useDeferredValue, useMemo, useState } from "react";
 import type { Negocio, ProductoConfig } from "@/lib/servicios/productos";
 import { FotoProducto } from "./ui/foto-producto";
+import { FotoModelo } from "./ui/foto-modelo";
 
 /** Renglones que se pintan de entrada (cada uno lleva dos campos de captura). */
 const TOPE_INICIAL = 300;
@@ -194,7 +195,7 @@ export function TablaProductos({
               const st = estado[k];
               return (
                 <tr key={k}>
-                  <td>{p.negocio === "calzado" ? <FotoProducto url={p.foto} alt={p.modelo} /> : null}</td>
+                  <td>{p.foto ? <FotoProducto url={p.foto} alt={p.modelo} /> : <FotoModelo modelo={p.modelo} />}</td>
                   <td className="font-medium">{p.modelo}</td>
                   <td className="text-xs texto-tenue">
                     {p.negocio === "fundas" ? "Fundas" : "Calzado"}

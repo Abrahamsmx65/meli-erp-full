@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, ScanLine, Volume2, VolumeX } from "lucide-react";
 import { Aviso } from "@/components/ui/pagina";
+import { ConFoto } from "@/components/ui/foto-modelo";
 import {
   ajustesDeConteo,
   escanearConteo,
@@ -291,11 +292,13 @@ export function ConteoTikTok({ productos, urlGuardar }: { productos: ProductoCon
               {renglones.map((r) => (
                 <tr key={r.sku} style={r.supuestoCero ? { color: "var(--estado-alerta)" } : undefined}>
                   <td>
-                    <div className="font-medium">{r.sku}</div>
-                    <div className="text-xs texto-tenue">
-                      {r.fnsku ?? "sin FNSKU"}
-                      {r.supuestoCero ? " · no apareció" : ""}
-                    </div>
+                    <ConFoto sku={r.sku}>
+                      <div className="font-medium">{r.sku}</div>
+                      <div className="text-xs texto-tenue">
+                        {r.fnsku ?? "sin FNSKU"}
+                        {r.supuestoCero ? " · no apareció" : ""}
+                      </div>
+                    </ConFoto>
                   </td>
                   <td className="num cifra">{r.saldo}</td>
                   <td className="num cifra">{r.apartado}</td>

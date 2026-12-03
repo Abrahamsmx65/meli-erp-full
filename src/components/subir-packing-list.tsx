@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Aviso } from "@/components/ui/pagina";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 interface LineaCasada {
   filas: number[];
@@ -318,7 +319,9 @@ export function SubirPackingList() {
                             </div>
                           ) : null}
                         </td>
-                        <td className="font-medium">{l.modelo}</td>
+                        <td className="font-medium whitespace-nowrap">
+                          <ConFoto modelo={l.modelo} color={l.color}>{l.modelo}</ConFoto>
+                        </td>
                         <td>{l.color || "—"}</td>
                         <td className="cifra">
                           {l.talla || <span className="texto-tenue">corrida</span>}

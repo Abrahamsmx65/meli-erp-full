@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ExternalLink, PackageCheck } from "lucide-react";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 export interface PedidoPorEnviar {
   orderId: string;
@@ -107,8 +108,10 @@ export function PedidosTikTok({ pedidos }: { pedidos: PedidoPorEnviar[] }) {
                   <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-sm">
                     {p.renglones.map((r) => (
                       <li key={r.sku}>
-                        <span className="font-medium">{r.sku}</span>
-                        <span className="texto-2"> × {r.pares}</span>
+                        <ConFoto sku={r.sku} tamano={22}>
+                          <span className="font-medium">{r.sku}</span>
+                          <span className="texto-2"> × {r.pares}</span>
+                        </ConFoto>
                       </li>
                     ))}
                   </ul>

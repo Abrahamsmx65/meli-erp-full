@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 interface Corrida {
   pedido: string;
@@ -112,7 +113,9 @@ export function TablaCorridas({
                 {huecos.slice(0, 200).map((h) => (
                   <tr key={`${h.pedido}|${h.modelo}|${h.color}`}>
                     <td className="font-medium">{h.pedido || "—"}</td>
-                    <td>{h.modelo}</td>
+                    <td className="whitespace-nowrap">
+                    <ConFoto modelo={h.modelo} color={h.color}>{h.modelo}</ConFoto>
+                  </td>
                     <td>{h.color || "—"}</td>
                     <td className="num cifra">{n(h.cajas)}</td>
                     <td className="num cifra">{h.paresPorCaja || "?"}</td>
@@ -186,7 +189,9 @@ export function TablaCorridas({
               {visibles.map((c) => (
                 <tr key={`${c.pedido}|${c.modelo}|${c.color}`}>
                   <td className="font-medium">{c.pedido || "—"}</td>
-                  <td>{c.modelo}</td>
+                  <td className="whitespace-nowrap">
+                    <ConFoto modelo={c.modelo} color={c.color}>{c.modelo}</ConFoto>
+                  </td>
                   <td>{c.color || "—"}</td>
                   {tallas.map((t) => (
                     <td key={t} className="num cifra">

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import type { FilaVentas } from "@/lib/yapanizcel/ventas";
 import { n, pesos } from "./comunes";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 /**
  * Las tablas "Por diseño" y "Por SKU" de Ventas de fundas, con buscador y
@@ -141,7 +142,9 @@ export function TablaVentasYz({ titulo, filas, conTitulo }: { titulo: string; fi
               ) : null}
               {visibles.slice(0, tope).map((f) => (
                 <tr key={f.clave} className="border-t" style={{ borderColor: "var(--grid)" }}>
-                  <td className="num px-3 py-1.5 font-medium">{f.clave}</td>
+                  <td className="num px-3 py-1.5 font-medium">
+                    {conTitulo ? <ConFoto sku={f.clave}>{f.clave}</ConFoto> : <ConFoto modelo={f.diseno}>{f.clave}</ConFoto>}
+                  </td>
                   {conTitulo ? (
                     <td className="max-w-[280px] truncate px-3 py-1.5 texto-2" title={f.titulo ?? ""}>
                       {f.titulo ?? ""}
