@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Circle, Keyboard, ScanLine, Volume2, VolumeX } from "lucide-react";
 import { Aviso } from "@/components/ui/pagina";
+import { ConFoto, FotoModelo } from "@/components/ui/foto-modelo";
 import { codigosDeProducto } from "@/lib/tiktok/codigos";
 import type { PaqueteNumerado } from "@/lib/tiktok/despacho";
 import { avanzar, darPorBueno, estadoInicial, fraseDeCompletado, fraseParaVoz, salirDeLote, trasGuardar, type EstadoEscaneo } from "@/lib/tiktok/preparar";
@@ -322,6 +323,7 @@ export function PrepararTikTok({
           </p>
           {estado.lote ? (
             <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+              <FotoModelo sku={estado.lote.sku} tamano={40} />
               <span>
                 Lote <span className="font-medium">{estado.lote.sku}</span> · #{estado.lote.desde}–#{estado.lote.hasta} ·{" "}
                 <span className="cifra">{avanceDeLote(estado.lote, preparados).hechos}</span> de <span className="cifra">{estado.lote.cantidad}</span> listos
@@ -337,14 +339,16 @@ export function PrepararTikTok({
                 const f = estado.faltantes.find((y) => y.sku === x.sku);
                 const codigos = f?.codigos ?? codigosDeProducto(x);
                 return (
-                  <li key={x.sku}>
-                    <span className="font-medium">{x.sku}</span> × {x.pares}
-                    {codigos.length ? (
-                      <span className="texto-2"> · {codigos.join(" o ")}</span>
-                    ) : (
-                      <span style={{ color: "var(--estado-alerta)" }}> · sin código: "Dar por bueno"</span>
-                    )}
-                    {f && estado.paso === "producto" ? <span className="texto-2"> · faltan {f.faltan}</span> : null}
+                  <li key={x.sku} className="mt-1">
+                    <ConFoto sku={x.sku} tamano={44}>
+                      <span className="font-medium">{x.sku}</span> × {x.pares}
+                      {codigos.length ? (
+                        <span className="texto-2"> · {codigos.join(" o ")}</span>
+                      ) : (
+                        <span style={{ color: "var(--estado-alerta)" }}> · sin código: "Dar por bueno"</span>
+                      )}
+                      {f && estado.paso === "producto" ? <span className="texto-2"> · faltan {f.faltan}</span> : null}
+                    </ConFoto>
                   </li>
                 );
               })}
@@ -481,6 +485,7 @@ export function PrepararTikTok({
               >
                 {hecho ? <CheckCircle2 size={15} style={{ color: "var(--exito-texto)" }} /> : <Circle size={15} style={{ color: "var(--grid)" }} />}
                 <span className="cifra w-8">#{p.numero}</span>
+                <FotoModelo sku={p.pares[0]?.sku ?? null} tamano={22} />
                 <span className="min-w-0 flex-1 truncate">
                   {p.pares.map((x) => (x.pares > 1 ? `${x.sku} ×${x.pares}` : x.sku)).join(", ")}
                 </span>

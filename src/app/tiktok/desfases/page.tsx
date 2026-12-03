@@ -3,6 +3,7 @@ import { cuentaActiva } from "@/lib/datos/repos";
 import { cargarDesfases } from "@/lib/servicios/tiktok-panel";
 import { Ficha } from "@/components/tiles";
 import { Aviso, Cifras, Encabezado, Pagina, Seccion, SinCuenta, Tabla } from "@/components/ui/pagina";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +48,9 @@ export default async function Desfases() {
               <tbody>
                 {d.desfases.map((r) => (
                   <tr key={r.sku} className="align-top">
-                    <td className="font-medium">{r.sku}</td>
+                    <td className="font-medium">
+                      <ConFoto sku={r.sku}>{r.sku}</ConFoto>
+                    </td>
                     <td className="num cifra" style={{ color: r.saldo < 0 ? "var(--estado-critico)" : undefined }}>{n(r.saldo)}</td>
                     <td className="num cifra texto-2">{r.apartado || "—"}</td>
                     <td className="num cifra font-semibold">{n(r.disponible)}</td>

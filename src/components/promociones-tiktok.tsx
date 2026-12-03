@@ -19,6 +19,7 @@ import {
 import type { CiclicaGuardada, ModeloParaOferta, OfertaGuardada, OfertasDeTikTok } from "@/lib/servicios/tiktok-promociones";
 import type { RelampagoDeProducto } from "@/lib/tiktok/promociones";
 import { confirmar } from "@/components/ui/confirmar";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 const NIVELES: { clave: NivelOferta; nombre: string; nota: string }[] = [
   { clave: "normal", nombre: "Relámpago normal", nota: "deja lo mismo que MELI" },
@@ -529,7 +530,9 @@ export function PromocionesTikTok({
                   return (
                     <tr key={c.id} style={!c.activo ? { opacity: 0.6 } : undefined}>
                       <td>
-                        <div className="text-sm font-semibold">{c.modelo}</div>
+                        <ConFoto modelo={c.modelo}>
+                          <div className="text-sm font-semibold">{c.modelo}</div>
+                        </ConFoto>
                       </td>
                       <td className="num" style={{ whiteSpace: "nowrap" }}>
                         {c.activo ? (
@@ -708,8 +711,10 @@ export function PromocionesTikTok({
                         />
                       </td>
                       <td>
-                        <div className="text-sm font-semibold">{m.modelo}</div>
-                        {esCiclico ? <div className="text-xs texto-tenue">ya es cíclico</div> : null}
+                        <ConFoto modelo={m.modelo}>
+                          <div className="text-sm font-semibold">{m.modelo}</div>
+                          {esCiclico ? <div className="text-xs texto-tenue">ya es cíclico</div> : null}
+                        </ConFoto>
                       </td>
                       <td className="max-w-xs text-xs texto-tenue">
                         <div className="line-clamp-2" title={m.titulo ?? m.productId}>
@@ -984,10 +989,12 @@ export function PromocionesTikTok({
                       />
                     </td>
                     <td>
-                      <div className="text-sm font-semibold">{m.modelo}</div>
-                      <div className="line-clamp-1 text-xs texto-tenue" title={m.titulo ?? ""}>
-                        {m.titulo ?? m.productId}
-                      </div>
+                      <ConFoto modelo={m.modelo}>
+                        <div className="text-sm font-semibold">{m.modelo}</div>
+                        <div className="line-clamp-1 text-xs texto-tenue" title={m.titulo ?? ""}>
+                          {m.titulo ?? m.productId}
+                        </div>
+                      </ConFoto>
                     </td>
                     <td className="num">{m.skuIds.length}</td>
                     <td className="num">{dinero(m.precioLista)}</td>

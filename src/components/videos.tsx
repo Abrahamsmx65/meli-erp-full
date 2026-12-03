@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MODELOS } from "@/lib/higgsfield/presets";
+import { ConFoto } from "@/components/ui/foto-modelo";
 import {
   ESCENAS,
   armarPromptProducto,
@@ -1323,10 +1324,12 @@ export function GeneradorVideo({
                   }}
                   className="w-full px-2 py-1.5 text-left text-sm hover:opacity-80"
                 >
-                  {p.titulo}
-                  <span className="ml-1 text-xs texto-tenue">
-                    {p.skus[0] ?? p.itemId}
-                  </span>
+                  <ConFoto modelo={p.modelo} color={p.color} sku={p.skus[0] ?? null} tamano={24}>
+                    {p.titulo}
+                    <span className="ml-1 text-xs texto-tenue">
+                      {p.skus[0] ?? p.itemId}
+                    </span>
+                  </ConFoto>
                 </button>
               </li>
             ))}

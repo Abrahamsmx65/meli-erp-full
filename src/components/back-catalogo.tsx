@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Aviso } from "@/components/ui/pagina";
+import { FotoModelo } from "@/components/ui/foto-modelo";
 import type { ProductoCatalogo } from "@/lib/tienda/catalogo-amazon";
 import { normalizarCategoria, SIN_CATEGORIA_CATALOGO } from "@/lib/categoria";
 
@@ -134,7 +135,7 @@ export function BackCatalogo({ productos, categorias }: { productos: ProductoCat
                 <td>
                   <div className="flex items-center gap-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {p.colores[0]?.fotos[0] ? <img src={p.colores[0].fotos[0]} alt="" loading="lazy" className="h-12 w-12 rounded border bg-white object-contain" /> : null}
+                    {p.colores[0]?.fotos[0] ? <img src={p.colores[0].fotos[0]} alt="" loading="lazy" className="h-12 w-12 rounded border bg-white object-contain" /> : <FotoModelo modelo={p.modelo} tamano={48} />}
                     <div className="min-w-0">
                       <div className="font-medium">
                         {p.modelo}

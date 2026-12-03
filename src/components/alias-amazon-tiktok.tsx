@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Aviso, Ayuda, Seccion } from "@/components/ui/pagina";
+import { FotoModelo } from "@/components/ui/foto-modelo";
 
 export interface AliasAmazonFila {
   modelo: string;
@@ -78,6 +79,7 @@ export function AliasAmazonTikTok({ alias }: { alias: AliasAmazonFila[] }) {
         <ul className="mt-3 flex flex-wrap gap-2 text-sm">
           {alias.map((a) => (
             <li key={`${a.modelo}|${a.colorTikTok}`} className="flex items-center gap-2 rounded-lg border px-2 py-1" style={{ borderColor: "var(--grid)" }}>
+              <FotoModelo modelo={a.modelo} color={a.colorAmazon} tamano={22} />
               <span className="font-medium">{a.modelo}</span>
               <span>{a.colorTikTok} → {a.colorAmazon}</span>
               <button

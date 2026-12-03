@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Aviso, haceCuanto } from "@/components/ui/pagina";
+import { FotoModelo } from "@/components/ui/foto-modelo";
 import type { ProductoCatalogo } from "@/lib/tienda/catalogo-amazon";
 import type { GuiaIA, GuiasGuardadas } from "@/lib/tienda/guia-ia";
 
@@ -189,7 +190,7 @@ export function GuiasVideoBack({
             <div key={p.modelo}>
               <button type="button" onClick={() => abrir(p.modelo)} className="flex w-full items-center gap-3 px-3 py-2 text-left">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {p.colores[0]?.fotos[0] ? <img src={p.colores[0].fotos[0]} alt="" loading="lazy" className="h-10 w-10 rounded border bg-white object-contain" /> : null}
+                {p.colores[0]?.fotos[0] ? <img src={p.colores[0].fotos[0]} alt="" loading="lazy" className="h-10 w-10 rounded border bg-white object-contain" /> : <FotoModelo modelo={p.modelo} tamano={40} />}
                 <span className="w-20 font-medium">{p.modelo}</span>
                 <span className="min-w-0 flex-1 truncate text-xs texto-2">{g?.resumen || p.titulo}</span>
                 <span className="text-xs texto-tenue">

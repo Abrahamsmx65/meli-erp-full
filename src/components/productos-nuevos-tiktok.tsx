@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Loader2, RefreshCw, Trash2, Upload, XCircle } from "lucide-react";
 import { Aviso } from "@/components/ui/pagina";
+import { ConFoto, FotoModelo } from "@/components/ui/foto-modelo";
 import type { ProductosNuevosTikTok, PublicacionEnCola } from "@/lib/servicios/tiktok-publicar";
 import type { ProductoAmazonParaTikTok } from "@/lib/tiktok/publicar";
 import { PublicacionesMeliTikTok } from "./publicaciones-meli-tiktok";
@@ -600,12 +601,14 @@ export function ProductosNuevosTikTok({ inicial, esDueno }: { inicial: Productos
                 return (
                   <tr key={c.id} className="border-t" style={{ borderColor: "var(--grid)" }}>
                     <td className="px-2 py-1.5 font-medium">
-                      {c.modelo}
-                      {c.fuente === "meli" ? (
-                        <div className="text-xs font-normal texto-tenue">
-                          publicación de MELI · {c.titulo}
-                        </div>
-                      ) : null}
+                      <ConFoto modelo={c.fuente === "meli" ? c.colores[0] ?? null : c.modelo} tamano={24}>
+                        {c.modelo}
+                        {c.fuente === "meli" ? (
+                          <div className="text-xs font-normal texto-tenue">
+                            publicación de MELI · {c.titulo}
+                          </div>
+                        ) : null}
+                      </ConFoto>
                     </td>
                     <td className="px-2 py-1.5">{c.colores.join(", ")}</td>
                     <td className="px-2 py-1.5 text-right">{dinero(c.precio, datos.moneda)}</td>
@@ -725,7 +728,7 @@ function FilaProducto({
               // eslint-disable-next-line @next/next/no-img-element
               <img src={p.imagenUrl} alt="" className="h-14 w-14 flex-none rounded-md object-cover" style={{ background: "var(--grid)" }} />
             ) : (
-              <div className="h-14 w-14 flex-none rounded-md" style={{ background: "var(--grid)" }} />
+              <FotoModelo modelo={p.modelo} tamano={56} />
             )}
             <div className="min-w-0 flex-1">
               <button onClick={onAbrir} className="font-semibold hover:underline">

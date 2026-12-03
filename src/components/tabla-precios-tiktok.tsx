@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Ayuda, Seccion } from "@/components/ui/pagina";
+import { ConFoto } from "@/components/ui/foto-modelo";
 import { filtrarPrecios, NOMBRES_NIVEL, type RenglonPrecio } from "@/lib/tiktok/precios";
 import { MiPrecioTikTok, QuitarRetencionTikTok } from "./mi-precio-tiktok";
 
@@ -81,12 +82,14 @@ export function TablaPreciosTikTok({
               return (
                 <tr key={r.modelo} className="align-top">
                   <td>
-                    <div className="font-medium">{r.modelo}</div>
-                    {r.categoria ? (
-                      <div className="text-xs texto-tenue">
-                        {r.categoria}
-                      </div>
-                    ) : null}
+                    <ConFoto modelo={r.modelo}>
+                      <div className="font-medium">{r.modelo}</div>
+                      {r.categoria ? (
+                        <div className="text-xs texto-tenue">
+                          {r.categoria}
+                        </div>
+                      ) : null}
+                    </ConFoto>
                   </td>
                   <td className="num cifra" title={r.paresMeli ? `${pesos(r.netoMeli)} netos en ${n(r.paresMeli)} pares (todo el periodo)` : "sin venta en MELI en el periodo"}>
                     {r.paresMeli ? n(r.paresMeli) : "—"}
