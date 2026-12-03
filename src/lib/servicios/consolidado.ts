@@ -66,6 +66,8 @@ export interface FilaModeloConsolidado {
   modelo: string;
   categoria: string;
   canales: Canal[];
+  /** pares o piezas vendidos en cada canal (los guardados antes del 3-dic-2026 no lo traen) */
+  unidadesPorCanal?: Partial<Record<Canal, number>>;
   unidades: number;
   importe: number;
   comision: number;
@@ -343,6 +345,7 @@ function filaModelo(
     modelo: m.modelo,
     categoria: m.categoria ?? "Sin categoría",
     canales: [canal],
+    unidadesPorCanal: { [canal]: m.unidades },
     unidades: m.unidades,
     importe: m.importe,
     comision: m.comision ?? 0,
@@ -494,9 +497,12 @@ export function armarConsolidado(entrada: {
     for (const f of porModelo) {
       const m = modelos.get(f.modelo);
       if (!m) {
-        modelos.set(f.modelo, { ...f });
+        modelos.set(f.modelo, { ...f, unidadesPorCanal: { ...f.unidadesPorCanal } });
       } else {
         m.canales = [...new Set([...m.canales, ...f.canales])];
+        const porCanal = { ...m.unidadesPorCanal };
+        for (const [k, u] of Object.entries(f.unidadesPorCanal ?? {}) as [Canal, number][]) porCanal[k] = (porCanal[k] ?? 0) + u;
+        m.unidadesPorCanal = porCanal;
         m.unidades += f.unidades;
         m.importe = p(c(m.importe) + c(f.importe));
         m.comision = p(c(m.comision) + c(f.comision));
