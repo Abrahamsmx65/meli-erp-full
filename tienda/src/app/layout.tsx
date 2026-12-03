@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
-import { Archivo, Instrument_Sans } from "next/font/google";
+import { Instrument_Sans, Schibsted_Grotesk } from "next/font/google";
 import { CarritoProvider } from "@/components/carrito";
 import { ContadorCarrito } from "@/components/contador-carrito";
 import { MenuMovil } from "@/components/menu-movil";
@@ -11,8 +11,8 @@ import { pesos } from "@/lib/tienda";
 import { urlPublica } from "@/lib/url-publica";
 import "./globals.css";
 
-// Títulos: Archivo expandida y gruesa (la voz de los banners de la marca). Texto: Instrument Sans.
-const display = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--f-display", display: "swap" });
+// Títulos: Schibsted Grotesk, apretada y segura. Texto: Instrument Sans.
+const display = Schibsted_Grotesk({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--f-display", display: "swap" });
 const texto = Instrument_Sans({ subsets: ["latin"], variable: "--f-texto", display: "swap" });
 
 export const metadata: Metadata = {
@@ -34,7 +34,7 @@ const organizacion = {
   logo: `${urlPublica()}/marca/marca-getac.jpg`,
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#1f3b4d" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#ffffff" };
 
 function avisoEnvio(): string {
   const { costo, gratisDesde } = config.envio();
@@ -59,23 +59,25 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </a>
           <div className="franja">
             <p>
-              {avisoEnvio()} <span aria-hidden="true">·</span> <span className="franja-extra">Meses sin intereses, OXXO y SPEI con Mercado Pago</span>
+              {avisoEnvio()} <span aria-hidden="true" className="punto-franja">·</span> <span className="franja-extra">Meses sin intereses, OXXO y SPEI con Mercado Pago</span>
             </p>
           </div>
           <header className="cabecera">
             <div className="marco cabecera-in">
-              <MenuMovil familias={FAMILIAS.map((f) => ({ slug: f.slug, nombre: f.nombre }))} />
+              <div>
+                <MenuMovil familias={FAMILIAS.map((f) => ({ slug: f.slug, nombre: f.nombre }))} />
+                <nav className="cabecera-nav" aria-label="Categorías">
+                  {FAMILIAS.map((f) => (
+                    <Link key={f.slug} href={`/tienda?familia=${f.slug}`}>
+                      {f.nombre}
+                    </Link>
+                  ))}
+                  <Link href="/tienda">Todo</Link>
+                </nav>
+              </div>
               <Link href="/" className="logo" aria-label="GETAC, inicio">
                 GETAC
               </Link>
-              <nav className="cabecera-nav" aria-label="Categorías">
-                {FAMILIAS.map((f) => (
-                  <Link key={f.slug} href={`/tienda?familia=${f.slug}`}>
-                    {f.nombre}
-                  </Link>
-                ))}
-                <Link href="/tienda">Todo</Link>
-              </nav>
               <div className="cabecera-acciones">
                 <Link href="/cuenta" className="accion-cuenta">
                   Mi cuenta
@@ -88,7 +90,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <footer className="pie">
             <div className="marco pie-in">
               <div className="pie-marca">
-                <span className="logo logo-claro">GETAC</span>
+                <span className="logo">GETAC</span>
                 <p>Sandalias, botas y pantuflas con envío a todo México. Lo que ves aquí es lo que hay hoy en bodega.</p>
               </div>
               <nav className="pie-nav" aria-label="Tienda">
@@ -112,10 +114,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </div>
             </div>
             <div className="marco pie-final">
-              <span className="pie-gigante" aria-hidden="true">
-                GETAC
-              </span>
               <small>© {new Date().getFullYear()} GETAC · Calzado</small>
+              <small>Pagos seguros con Mercado Pago</small>
             </div>
           </footer>
         </CarritoProvider>
