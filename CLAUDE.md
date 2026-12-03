@@ -2548,14 +2548,28 @@ guárdala numerada.
   Industher) queda pendiente. **Dominio: `tienda.getac.app`** (`TIENDA_URL`,
   `urlPublica`); www.getac.app es del ERP y no se toca.
   **Diseño de marca** (dueño, 3-dic-2026: «que quede muy pro como una marca»,
-  «a nadie le interesa ver el número de modelo»): el cliente NUNCA ve el modelo
-  (GT…); la tienda se navega por tres FAMILIAS (`tienda/src/lib/familias.ts`,
-  puro con pruebas: pantuflas, botas, sandalias, con nombres para el cliente
-  de cada categoría del ERP), portada con los banners de la tienda de marca de
-  Amazon (`tienda/public/marca`, versión `-800` para celular), «¿Qué talla
-  eres?» (talla MX = cm del pie), `/tienda` con filtros por tipo, talla y
-  orden, ficha con galería + video, el contenido A+ (Amazon guarda cada módulo
-  ancho y angosto: se mide y se enseña uno por pantalla) y reseñas. SEO:
+  «a nadie le interesa ver el número de modelo»; y el mismo día lo REHIZO:
+  «no me gustó nada el diseño, hay que pensar bien de dónde copias cómo
+  ordenar», eligió «limpia y premium» con el orden de Allbirds/Birkenstock):
+  blanco, un panel de piedra (`--panel`) donde las fotos de producto —que
+  vienen sobre blanco— se funden con `mix-blend-mode: multiply`, tinta casi
+  negra y el corcho solo de acento; Schibsted Grotesk en títulos e Instrument
+  Sans en texto. El cliente NUNCA ve el modelo (GT…) ni el título larguísimo
+  de Amazon: tarjeta y ficha enseñan `nombreProducto`
+  (`tienda/src/lib/catalogo-vista.ts`, con pruebas: sin marca ni género, hasta
+  la primera palabra que ya describe; «Zuecos con plantilla de corcho»). La
+  tienda se navega por tres FAMILIAS (`tienda/src/lib/familias.ts`, puro con
+  pruebas). Portada en este orden: hero partido (texto en el panel + foto
+  `r-hogar`), las tres familias, «Lo más vendido» (8), bloque editorial de
+  botas (foto + 4), la REGLA DE TALLAS (la firma: la talla MX es el largo del
+  pie, así que las tallas se enseñan como una regla con marcas), bloque
+  editorial de sandalias y tres promesas. Ficha: rejilla con TODAS las fotos
+  del color y el video al final (en celular, deslizable), a la derecha fija
+  la info —tipo, nombre, estrellas, precio, colores, tallas en la misma regla
+  («23 MX» se lee como 23), «Agregar al carrito»— y los detalles en
+  acordeones; luego reseñas y parecidos. El A+ de Amazon y el carrusel de
+  banners se quitaron (repetían las fotos con texto horneado); los recortes
+  sin texto viven en `tienda/public/marca/r-*`. SEO:
   metadatos por página, JSON-LD Product/Breadcrumb/Organization (sin
   calificación: Google no acepta reseñas de otro sitio en el marcado),
   `sitemap.xml` y `robots.txt`. **Videos** = `videos_producto` completados,
