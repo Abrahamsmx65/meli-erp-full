@@ -28,6 +28,9 @@ import { esPaginaDeCaptcha, imagenesDeDocumentoAplus, imagenesDeTiendaAmazon } f
 import { configPorProducto } from "./productos";
 import { leerTiendaAmazon } from "./tienda-banners";
 import { clienteDeCuenta } from "./tiktok";
+import { PARAMETROS_POR_OMISION, renglonesDePrecio } from "../tiktok/precios";
+import { precioTienda } from "../tienda/precio-tienda";
+import { fechaMx } from "./ventas-monitor";
 import { productosExternos } from "./tiktok-externos";
 
 export const HORAS_RELEER = 12;
@@ -64,17 +67,25 @@ export async function refrescarCatalogoTienda(
   const avisos: string[] = [];
   const eq = (q: any) => q.eq("account_id", accountId);
 
-  const [skusCrudos, productos, variantes, externos] = await Promise.all([
+  const [skusCrudos, productos, variantes, externos, preciosTienda] = await Promise.all([
     traerTodo<any>(admin, "tiktok_skus", "sku_id, product_id, seller_sku, sku_interno, precio, estado", (q) =>
       eq(q).eq("activo", true),
     ),
-    traerTodo<any>(admin, "tienda_productos", "product_id, leido_en, activo, estado_tiktok", eq),
+    traerTodo<any>(admin, "tienda_productos", "product_id, modelo, leido_en, activo, estado_tiktok", eq),
     traerTodo<any>(admin, "tienda_variantes", "sku_id, product_id, sku_interno, precio, activo", eq),
     // Las publicaciones de vendedores externos (David) no se venden en la
     // tienda de GETAC ni salen en el catálogo de creadores: para la tienda
     // es como si TikTok no las tuviera.
     productosExternos(admin, accountId).catch(() => new Map<string, string>()),
+    preciosTiendaPorModelo(admin, accountId).catch((e: Error) => {
+      avisos.push(`Sin el relámpago de MELI (${e.message}): la tienda se queda con los precios de TikTok.`);
+      return new Map<string, number>();
+    }),
   ]);
+  const modeloDe = new Map<string, string>((productos ?? []).filter((p: any) => p.modelo).map((p: any) => [String(p.product_id), String(p.modelo).toUpperCase()]));
+  /** El precio de la tienda: el del relámpago de MELI + envío + Mercado Pago + publicidad; sin él, el de TikTok. */
+  const precioDeVenta = (productId: string, precioTikTok: number | null, modelo?: string | null) =>
+    preciosTienda.get(String(modelo ?? modeloDe.get(productId) ?? "").toUpperCase()) ?? precioTikTok;
   const skus = (skusCrudos ?? []).filter((s: any) => !externos.has(String(s.product_id ?? "")));
 
   // Lo que TikTok tiene ACTIVO (según el catálogo del sync de 15 min).
@@ -101,7 +112,7 @@ export async function refrescarCatalogoTienda(
     .map((v: any) => {
       const id = String(v.sku_id);
       // Un precio vacío en tiktok_skus NO borra el que se leyó del producto.
-      const precio = precioPorSku.get(id) ?? (v.precio != null ? Number(v.precio) : null);
+      const precio = precioDeVenta(String(v.product_id), precioPorSku.get(id) ?? (v.precio != null ? Number(v.precio) : null));
       const interno = porSkuId.get(id) ?? v.sku_interno ?? null;
       const activo = precioPorSku.has(id);
       if (Number(v.precio ?? NaN) === Number(precio ?? NaN) && (v.sku_interno ?? null) === interno && Boolean(v.activo) === activo) {
@@ -199,7 +210,7 @@ export async function refrescarCatalogoTienda(
           seller_sku: v.sellerSku,
           color: v.color,
           talla: v.talla,
-          precio: v.precio,
+          precio: precioDeVenta(p.productId, v.precio, p.modelo),
           precio_lista: v.precioLista,
           imagen: v.imagen,
           // Viva en TikTok; sin amarre la tienda no la vende igual (armarProducto pide sku_interno).
@@ -514,4 +525,40 @@ export async function aplusPorApi(
     }
   }
   return { imagenes: [], motivo };
+}
+
+/**
+ * El precio de la tienda en línea por MODELO (`tienda/precio-tienda.ts`): el
+ * neto por par del relámpago de MELI de los últimos 30 días —la misma cuenta
+ * de Precios para TikTok, con su casilla «quitar 10.5 %»— más la guía, la
+ * publicidad y la comisión de Mercado Pago. «Mi precio» de TikTok NO cuenta
+ * aquí: es un precio de TikTok, no un neto de MELI.
+ */
+export async function preciosTiendaPorModelo(admin: any, accountId: string): Promise<Map<string, number>> {
+  const [{ data: relampago, error }, objetivos] = await Promise.all([
+    admin.rpc("meli_neto_relampago_por_modelo", { p_account: accountId, p_desde: fechaMx(29) }),
+    traerTodo<any>(admin, "tiktok_precios_objetivo", "modelo, quitar_retencion", (q: any) => q.eq("account_id", accountId)).catch(() => [] as any[]),
+  ]);
+  if (error) throw new Error(error.message);
+  const quitar = new Set((objetivos ?? []).filter((o: any) => o.quitar_retencion).map((o: any) => String(o.modelo).toUpperCase()));
+  const entradas = ((relampago ?? []) as any[])
+    .filter((r) => r.modelo)
+    .map((r) => ({
+      modelo: String(r.modelo).toUpperCase(),
+      categoria: null,
+      paresMeli: 0,
+      netoMeli: 0,
+      costo: null,
+      precioTikTok: null,
+      precioRelampagoMeli: r.precio_relampago != null ? Number(r.precio_relampago) : null,
+      paresRelampago: Number(r.pares_relampago ?? 0) || 0,
+      netoRelampago: r.neto_relampago != null ? Number(r.neto_relampago) : null,
+      quitarRetencion: quitar.has(String(r.modelo).toUpperCase()),
+    }));
+  const salida = new Map<string, number>();
+  for (const r of renglonesDePrecio(entradas, PARAMETROS_POR_OMISION)) {
+    const precio = precioTienda(r.netoPorPar);
+    if (precio != null) salida.set(r.modelo, precio);
+  }
+  return salida;
 }

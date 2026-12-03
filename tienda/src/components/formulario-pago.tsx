@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ESTADOS_MX, pesos, type DatosEnvio } from "@/lib/tienda";
+import { tituloCorto } from "@/lib/catalogo-vista";
 import { useCarrito } from "./carrito";
 import { useResumen } from "./resumen-carrito";
 
@@ -103,7 +104,7 @@ export function FormularioPago({ inicial, conCuenta }: { inicial: DatosEnvio; co
         {resumen?.renglones.map((r) => (
           <div key={r.skuId} className="suma datos-chicos">
             <span>
-              {r.modelo ?? ""} {[r.color, r.talla].filter(Boolean).join(" / ")} ×{r.cantidad}
+              {r.titulo ? tituloCorto(r.titulo) : ""} · {[r.color, r.talla ? `talla ${r.talla}` : null].filter(Boolean).join(", ")} ×{r.cantidad}
             </span>
             <span>{r.precio != null ? pesos(r.precio * r.cantidad) : "—"}</span>
           </div>
@@ -124,8 +125,9 @@ export function FormularioPago({ inicial, conCuenta }: { inicial: DatosEnvio; co
         <button className="boton boton-comprar boton-ancho" disabled={enviando}>
           {enviando ? "Apartando tus pares…" : "Pagar con Mercado Pago"}
         </button>
-        <p className="datos-chicos" style={{ margin: 0 }}>
-          Tarjeta, meses sin intereses, OXXO o transferencia. Tus pares quedan apartados mientras pagas.
+        <p className="pago-seguro">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 10V7a6 6 0 0 1 12 0v3M5 10h14v11H5z" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
+          Pago seguro en Mercado Pago: tarjeta, meses sin intereses, OXXO o SPEI. Tus pares quedan apartados mientras pagas.
         </p>
       </div>
     </form>

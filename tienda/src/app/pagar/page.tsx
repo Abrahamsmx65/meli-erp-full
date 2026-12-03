@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { clienteActual } from "@/lib/sesion";
 import { FormularioPago } from "@/components/formulario-pago";
 
-export const metadata: Metadata = { title: "Pagar" };
+export const metadata: Metadata = { title: "Pagar", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
 export default async function Pagar() {

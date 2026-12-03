@@ -2535,6 +2535,37 @@ guárdala numerada.
   contraseña (código de 6 dígitos al correo) en tablas propias: el registro
   del ERP sigue cerrado. La guía de paquetería se captura a mano por ahora.
   Variables y despliegue en `tienda/README.md`.
+  **PRECIO de la tienda = lo que deja el relámpago de MELI** (`tienda/precio-tienda.ts`
+  puro con pruebas, `preciosTiendaPorModelo` en `servicios/tienda-catalogo.ts`;
+  dueño, 3-dic-2026: «ganar lo mismo que gano en Mercado Libre en relámpago,
+  sumando el envío, el cobro de Mercado Pago y $10 por venta para publicidad»):
+  precio = (neto del relámpago de MELI por par + guía $100 + publicidad $10 +
+  $4 + IVA fijo de MP) ÷ (1 − 3.49 % + IVA de MP), hacia arriba a .99. El neto
+  es el MISMO de Precios para TikTok (`meli_neto_relampago_por_modelo` en 30
+  días, casilla «quitar 10.5 %»; «Mi precio» NO cuenta aquí). Sin neto, el
+  precio de TikTok como antes. **El envío es GRATIS siempre** (la guía va en
+  el precio; `ENVIO_COSTO` vacía). La guía automática al pagar (origen:
+  Industher) queda pendiente. **Dominio: `tienda.getac.app`** (`TIENDA_URL`,
+  `urlPublica`); www.getac.app es del ERP y no se toca.
+  **Diseño de marca** (dueño, 3-dic-2026: «que quede muy pro como una marca»,
+  «a nadie le interesa ver el número de modelo»): el cliente NUNCA ve el modelo
+  (GT…); la tienda se navega por tres FAMILIAS (`tienda/src/lib/familias.ts`,
+  puro con pruebas: pantuflas, botas, sandalias, con nombres para el cliente
+  de cada categoría del ERP), portada con los banners de la tienda de marca de
+  Amazon (`tienda/public/marca`, versión `-800` para celular), «¿Qué talla
+  eres?» (talla MX = cm del pie), `/tienda` con filtros por tipo, talla y
+  orden, ficha con galería + video, el contenido A+ (Amazon guarda cada módulo
+  ancho y angosto: se mide y se enseña uno por pantalla) y reseñas. SEO:
+  metadatos por página, JSON-LD Product/Breadcrumb/Organization (sin
+  calificación: Google no acepta reseñas de otro sitio en el marcado),
+  `sitemap.xml` y `robots.txt`. **Videos** = `videos_producto` completados,
+  amarrados por `item_id` → `skus.modelo`. **Reseñas** = las de MELI
+  (`/reviews/item/{id}` necesita token, así que las lee el ERP:
+  `servicios/tienda-resenas.ts` en el cron de la tienda, cada modelo una vez al
+  día, hasta 12 publicaciones; `app_cache` `tienda:resenas`; motor puro
+  `tienda/resenas.ts`). Amazon no da reseñas por API. Y la tienda lee
+  variantes y disponibles POR PÁGINAS / TANDAS: con el tope de 1,000 renglones
+  salían colores de menos y modelos «Agotado» con stock (GT150–GT155).
   **Catálogo para CREADORES** (`tienda/` → `/influencers`, `lib/influencers.ts`
   puro; pedido del dueño, 2-oct-2026): enseña SOLO lo ACTIVO en TikTok
   (el mismo día el dueño pidió primero activos e inactivos y luego «no

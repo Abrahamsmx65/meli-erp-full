@@ -11,3 +11,4 @@ next-env.d.ts
 npm-debug.log*
 coverage/
 .claude/worktrees/
+.taste-skill/

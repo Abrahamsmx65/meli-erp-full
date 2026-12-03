@@ -37,10 +37,8 @@ export default async function Pedido({
   return (
     <div className="contenedor pagina">
       <div>
-        <div className="mono suave">PEDIDO</div>
-        <h1 className="modelo" style={{ fontSize: 56 }}>
-          {pedido.folio}
-        </h1>
+        <p className="suave">Tu pedido</p>
+        <h1 style={{ fontSize: "clamp(36px, 5vw, 64px)", marginBottom: 24 }}>{pedido.folio}</h1>
       </div>
       <div className="estado-pedido" role="status">
         <h2>{estado.titulo}</h2>
