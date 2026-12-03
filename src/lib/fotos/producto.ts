@@ -49,7 +49,12 @@ const esUrl = (u: unknown): u is string => typeof u === "string" && /^https?:\/\
  * se queda con la foto de su primer color (activo primero) y, si no tiene
  * ninguno, con la de respaldo (TikTok).
  */
-export function armarMapaFotos(colores: FotoDeColor[], respaldoModelo: { modelo: string; url: string | null | undefined }[] = []): MapaFotos {
+export function armarMapaFotos(
+  colores: FotoDeColor[],
+  respaldoModelo: { modelo: string; url: string | null | undefined }[] = [],
+  /** Fotos de MELI por color: solo donde Amazon (color) y TikTok (modelo) no tienen. */
+  respaldoMeli: FotoDeColor[] = [],
+): MapaFotos {
   const porColor = new Map<string, { url: string; activo: boolean }>();
   const porModelo = new Map<string, { url: string; activo: boolean }>();
   // «GT104» + «1-BLK» (Amazon) es también «GT104-1» + «BLK» (pedido y packing list).
@@ -73,6 +78,26 @@ export function armarMapaFotos(colores: FotoDeColor[], respaldoModelo: { modelo:
     const m = claveModelo(r.modelo);
     if (m && esUrl(r.url) && !porModelo.has(m)) porModelo.set(m, { url: r.url, activo: false });
   }
+  // MELI: se llena color y modelo que nadie más tiene (activos primero).
+  const meliColor = new Map<string, { url: string; activo: boolean }>();
+  const meliModelo = new Map<string, { url: string; activo: boolean }>();
+  for (const c of respaldoMeli) {
+    if (!esUrl(c.url) || !c.modelo) continue;
+    const activo = Boolean(c.activo);
+    const variantes = [c];
+    const n = numeroAlFrenteDelColor(c.color);
+    if (n) variantes.push({ ...c, modelo: `${c.modelo}-${n.numero}`, color: n.color });
+    for (const v of variantes) {
+      const k = claveColor(v.modelo, v.color);
+      const pc = meliColor.get(k);
+      if (!pc || (activo && !pc.activo)) meliColor.set(k, { url: c.url, activo });
+      const m = claveModelo(v.modelo);
+      const pm = meliModelo.get(m);
+      if (!pm || (activo && !pm.activo)) meliModelo.set(m, { url: c.url, activo });
+    }
+  }
+  for (const [k, v] of meliColor) if (!porColor.has(k)) porColor.set(k, v);
+  for (const [k, v] of meliModelo) if (!porModelo.has(k)) porModelo.set(k, v);
   return {
     modelos: Object.fromEntries([...porModelo].map(([k, v]) => [k, v.url])),
     colores: Object.fromEntries([...porColor].map(([k, v]) => [k, v.url])),

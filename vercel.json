@@ -57,6 +57,10 @@
       "schedule": "17 * * * *"
     },
     {
+      "path": "/api/cron/fotos-meli",
+      "schedule": "23 * * * *"
+    },
+    {
       "path": "/api/cron/guias-video",
       "schedule": "41 * * * *"
     },
