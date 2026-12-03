@@ -100,3 +100,12 @@ describe("guardadoSirveParaCorte", () => {
     expect(guardadoSirveParaCorte({ ...cns, hasta: "2026-08-31" }, true)).toBe(true);
   });
 });
+
+describe("unidadesPorCanal", () => {
+  it("cada modelo dice cuánto vendió en cada canal", () => {
+    const gt135 = cns.porModelo.find((m) => m.modelo === "GT135")!;
+    expect(gt135.unidadesPorCanal).toEqual({ meli_calzado: 60, amazon: 50 });
+    expect(Object.values(gt135.unidadesPorCanal!).reduce((a, b) => a + b, 0)).toBe(gt135.unidades);
+    expect(cns.porModelo.find((m) => m.modelo === "499")!.unidadesPorCanal).toEqual({ meli_fundas: 70 });
+  });
+});
