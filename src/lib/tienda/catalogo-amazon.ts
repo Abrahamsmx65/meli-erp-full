@@ -22,6 +22,16 @@ import { PARAMETROS_POR_OMISION, renglonesDePrecio, type ParametrosPrecioTikTok 
  * una sola talla. GT135, 2-dic-2026: Negro, Café oscuro y Café tostado
  * salían con las fotos del Beige porque las dos tallas que se preguntaban
  * (23 y 24) traían el beige, y las fotos negras estaban en la 25 y la 28.
+ *
+ * Y las fotos que MANDAN son las CAPTURADAS en la publicación de cada SKU
+ * (`FichaGuardada.p`, de Listings Items: `main_product_image_locator`…), no
+ * las del catálogo público (`f`). El 3-dic-2026 la pasada nocturna releyó
+ * los 4,280 ASINs y el catálogo público ya devolvía el beige también para la
+ * talla 25 del negro: Amazon presta a TODAS las tallas las fotos del color
+ * representativo y de ahí no se puede distinguir lo propio. Lo que el
+ * vendedor subió a cada variante sí vive en su ficha (es lo que ya usaba la
+ * tienda para lo de TikTok, 2-oct-2026); el catálogo público queda de
+ * respaldo para los colores sin foto propia.
  */
 
 /**
@@ -50,6 +60,8 @@ export interface ColorAmazon {
   codigo: string;
   /** TODOS los ASINs del color en orden de preferencia (activos primero) */
   asins: string[];
+  /** el seller_sku de cada ASIN, en el mismo orden que `asins` (para pedir su ficha capturada) */
+  skus: string[];
   tallas: string[];
   activo: boolean;
 }
@@ -66,7 +78,7 @@ const activa = (estado: string | null) => String(estado ?? "").toLowerCase() ===
 
 /** Agrupa el catálogo de Amazon por modelo y color. Solo calzado (las fundas no) y sin los GT viejos. */
 export function agruparAmazon(filas: FilaAmazon[]): ModeloAmazon[] {
-  const modelos = new Map<string, { titulo: string | null; asin: string | null; colores: Map<string, { asins: { asin: string; activo: boolean }[]; tallas: Set<string> }> }>();
+  const modelos = new Map<string, { titulo: string | null; asin: string | null; colores: Map<string, { asins: { asin: string; sku: string; activo: boolean }[]; tallas: Set<string> }> }>();
   for (const f of filas) {
     const p = partirSkuAmazon(f.seller_sku);
     if (!p || !esModeloDeCalzado(p.modelo) || !esModeloVigente(p.modelo)) continue;
@@ -75,7 +87,7 @@ export function agruparAmazon(filas: FilaAmazon[]): ModeloAmazon[] {
     if (!m.asin && f.asin) m.asin = f.asin;
     const c = m.colores.get(p.color) ?? { asins: [], tallas: new Set<string>() };
     c.tallas.add(p.talla);
-    if (f.asin && !c.asins.some((a: { asin: string }) => a.asin === f.asin)) c.asins.push({ asin: f.asin, activo: activa(f.estado) });
+    if (f.asin && !c.asins.some((a: { asin: string }) => a.asin === f.asin)) c.asins.push({ asin: f.asin, sku: f.seller_sku, activo: activa(f.estado) });
     m.colores.set(p.color, c);
     modelos.set(p.modelo, m);
   }
@@ -90,6 +102,7 @@ export function agruparAmazon(filas: FilaAmazon[]): ModeloAmazon[] {
           return {
             codigo,
             asins: orden.map((a) => a.asin),
+            skus: orden.map((a) => a.sku),
             tallas: [...c.tallas].sort(compararTallas),
             activo: orden.some((a) => a.activo),
           };
@@ -100,8 +113,13 @@ export function agruparAmazon(filas: FilaAmazon[]): ModeloAmazon[] {
 }
 
 export interface FichaGuardada {
-  /** fotos (links completos) */
+  /** fotos del catálogo público (links completos): las que Amazon enseña, prestadas del color representativo si la variante no tiene propias */
   f: string[];
+  /**
+   * fotos PROPIAS capturadas en la publicación de ese SKU (Listings Items);
+   * `[]` = Amazon contestó que no tiene; ausente = todavía no se le ha preguntado
+   */
+  p?: string[];
   /** clasificación de Amazon */
   c: string | null;
   /** título del catálogo */
@@ -227,8 +245,11 @@ export function stockPorModelo(
 }
 
 /**
- * El catálogo con lo que el catálogo de Amazon contestó. Un color sin
- * ninguna foto no sale; un modelo sin colores con foto, tampoco.
+ * El catálogo con lo que Amazon contestó. Por color, primero las fotos
+ * PROPIAS capturadas en cada talla y después las del catálogo público, y
+ * `elegirFotosPorColor` descarta la que se repite en otro color mientras
+ * haya una propia. Un color sin ninguna foto no sale; un modelo sin colores
+ * con foto, tampoco.
  */
 export function armarCatalogoAmazon(
   modelos: ModeloAmazon[],
@@ -240,7 +261,9 @@ export function armarCatalogoAmazon(
   const salida: ProductoCatalogo[] = [];
   for (const m of modelos) {
     const opciones = new Map<string, string[][]>();
-    for (const c of m.colores) opciones.set(c.codigo, c.asins.map((a) => fichas.get(a)?.f ?? []));
+    for (const c of m.colores) {
+      opciones.set(c.codigo, [...c.asins.map((a) => fichas.get(a)?.p ?? []), ...c.asins.map((a) => fichas.get(a)?.f ?? [])]);
+    }
     const fotos = elegirFotosPorColor(opciones);
     const colores = m.colores
       .filter((c) => fotos[c.codigo]?.length)

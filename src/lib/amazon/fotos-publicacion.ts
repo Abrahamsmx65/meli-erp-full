@@ -204,6 +204,28 @@ export async function fichasCapturadasPorSku(
 }
 
 /**
+ * SOLO las fotos que el vendedor subió a ESE SKU, sin heredar las del padre
+ * (las del padre son las del color «representativo» de la familia: para
+ * distinguir el color propio estorban). Mapa sku (mayúsculas) → URLs; un SKU
+ * que Amazon contestó SIN fotos propias sale con `[]`, y uno que Amazon no
+ * contestó no aparece. Lo usa el catálogo completo para creadores
+ * (3-dic-2026: GT135 Negro, Café oscuro y Café tostado salían con el beige
+ * porque el catálogo público presta esas a todas las tallas).
+ */
+export async function fotosPropiasPorSku(
+  cliente: Cliente,
+  sellingPartnerId: string,
+  skus: string[],
+): Promise<Map<string, string[]>> {
+  const atributos = await atributosPorSku(cliente, sellingPartnerId, skus);
+  const salida = new Map<string, string[]>();
+  for (const [sku, attrs] of atributos) {
+    salida.set(sku, fotosDeAtributos(attrs as Record<string, Locator[] | undefined>, cliente.cuenta.marketplaceId));
+  }
+  return salida;
+}
+
+/**
  * Las fotos capturadas de varios SKUs: mapa sku → URLs. Un SKU que Amazon no
  * contesta (o sin fotos capturadas ni en él ni en su SKU padre) no aparece
  * en el mapa.

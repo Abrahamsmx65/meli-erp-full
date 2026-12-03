@@ -6,8 +6,14 @@
  *  · De `amazon_listings` salen modelos, colores y tallas; por color se le
  *    preguntan al catálogo de Amazon TODOS sus ASINs, los activos primero
  *    (`fichasDeCatalogo`: fotos, clasificación y título en una sola llamada
- *    por cada 20), porque las fotos propias de un color a veces viven en una
- *    sola talla y las demás traen las de otro color (`elegirFotosPorColor`).
+ *    por cada 20), Y la ficha CAPTURADA de cada SKU (`fotosPropiasPorSku`,
+ *    Listings Items, 20 por llamada, necesita el Seller ID): las fotos que
+ *    el vendedor subió a esa variante, que son las que mandan por color. El
+ *    catálogo público le presta a todas las tallas las fotos del color
+ *    representativo (3-dic-2026: GT135 Negro con el beige en TODAS sus
+ *    tallas), así que de él solo queda el respaldo (`elegirFotosPorColor`).
+ *    Una ficha guardada sin `p` (de antes de ese día) se le vuelve a pedir
+ *    solo la parte de Listings Items, sin repetir el catálogo.
  *  · Lo que Amazon contesta se guarda por ASIN en `app_cache` clave
  *    `catalogo-amazon:asins` y se relee cada `DIAS_RELEER`: la primera vez
  *    son miles de ASINs y se avanza por lotes con el tiempo que haya; lo ya
@@ -34,6 +40,7 @@
 import { traerTodo } from "../datos/repos";
 import { Cliente as ClienteAmazon, cuentasAmazon } from "../amazon/spapi";
 import { fichasDeCatalogo } from "../amazon/catalogo";
+import { fotosPropiasPorSku } from "../amazon/fotos-publicacion";
 import { agruparAmazon, armarCatalogoAmazon, preciosTikTokPorModelo, stockPorModelo, type FichaGuardada } from "../tienda/catalogo-amazon";
 import { fechaMx } from "./ventas-monitor";
 import { configPorProducto } from "./productos";
@@ -101,33 +108,63 @@ export async function refrescarCatalogoAmazon(
 
   const modelos = agruparAmazon(listings ?? []);
   const limite = opciones.desde ?? Date.now() - DIAS_RELEER * 86_400_000;
-  const porLeer = [...new Set(modelos.flatMap((m) => m.colores.flatMap((c) => c.asins)))].filter(
-    (a) => !fichas.asins[a] || fichas.asins[a].en < limite,
-  );
+  const cuenta = opciones.soloArmar ? null : ((await cuentasAmazon(admin))[0] ?? null);
+  const sellerId = cuenta?.sellingPartnerId?.trim() || null;
+  const skuDeAsin = new Map<string, string>();
+  for (const m of modelos) for (const c of m.colores) c.asins.forEach((a, i) => skuDeAsin.has(a) || skuDeAsin.set(a, c.skus[i]));
+  const todos = [...skuDeAsin.keys()];
+  const necesitaCatalogo = (a: string) => !fichas.asins[a] || fichas.asins[a].en < limite;
+  // La ficha capturada se pide con el catálogo y, a lo guardado sin ella, aparte.
+  const necesitaPropias = (a: string) => Boolean(sellerId) && (necesitaCatalogo(a) || fichas.asins[a].p === undefined);
+  const porLeer = todos.filter((a) => necesitaCatalogo(a) || necesitaPropias(a));
   // Lo nunca leído primero.
   porLeer.sort((a, b) => (fichas.asins[a]?.en ?? 0) - (fichas.asins[b]?.en ?? 0));
 
   let leidos = 0;
-  const cuenta = opciones.soloArmar ? null : ((await cuentasAmazon(admin))[0] ?? null);
   if (opciones.soloArmar) {
     /* el back: solo rearmar con lo ya leído */
   } else if (!cuenta) avisos.push("Amazon no está conectado: el catálogo se arma con lo ya leído.");
   else if (porLeer.length) {
+    if (!sellerId) avisos.push("Sin el Seller ID de Amazon: las fotos por color salen solo del catálogo público.");
     const cliente = new ClienteAmazon(cuenta, inicio + presupuestoMs - 20_000);
+    let avisoPropias = false;
     for (let i = 0; i < porLeer.length; i += TANDA) {
       if (Date.now() - inicio > presupuestoMs - 40_000) break;
       const tanda = porLeer.slice(i, i + TANDA);
+      const tandaCatalogo = tanda.filter(necesitaCatalogo);
+      const tandaPropias = tanda.filter(necesitaPropias);
+      const contestados = new Set<string>();
       try {
-        const r = await fichasDeCatalogo(cliente, tanda);
-        const ahora = Date.now();
-        // Solo se anota lo que Amazon contestó: un lote cortado por tiempo se vuelve a pedir.
-        for (const [a, f] of r) fichas.asins[a] = { f: f.imagenes, c: f.clasificacion, t: f.titulo, en: ahora };
-        leidos += r.size;
-        await guardarCacheApp(admin, accountId, CLAVE_FICHAS, fichas, Date.now() - inicio);
+        if (tandaCatalogo.length) {
+          const r = await fichasDeCatalogo(cliente, tandaCatalogo);
+          const ahora = Date.now();
+          // Solo se anota lo que Amazon contestó: un lote cortado por tiempo se vuelve a pedir.
+          for (const [a, f] of r) {
+            fichas.asins[a] = { ...(fichas.asins[a]?.p ? { p: fichas.asins[a].p } : {}), f: f.imagenes, c: f.clasificacion, t: f.titulo, en: ahora };
+            contestados.add(a);
+          }
+        }
       } catch (err) {
         avisos.push(`Catálogo de Amazon: ${(err as Error).message}`);
         break;
       }
+      if (sellerId && tandaPropias.length) {
+        try {
+          const propias = await fotosPropiasPorSku(cliente, sellerId, tandaPropias.map((a) => skuDeAsin.get(a)!));
+          for (const a of tandaPropias) {
+            const fotos = propias.get(String(skuDeAsin.get(a)).toUpperCase());
+            if (!fotos || !fichas.asins[a]) continue;
+            fichas.asins[a].p = fotos;
+            contestados.add(a);
+          }
+        } catch (err) {
+          // La ficha capturada es lo que se puede: sin ella quedan las fotos del catálogo y se reintenta en la siguiente.
+          if (!avisoPropias) avisos.push(`Fichas capturadas de Amazon: ${(err as Error).message}`);
+          avisoPropias = true;
+        }
+      }
+      leidos += contestados.size;
+      await guardarCacheApp(admin, accountId, CLAVE_FICHAS, fichas, Date.now() - inicio);
     }
   }
 
