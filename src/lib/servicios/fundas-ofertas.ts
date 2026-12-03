@@ -37,7 +37,7 @@ export const CLAVE_OFERTAS_FUNDAS = "ofertas-meli";
 export const CLAVE_CONFIG_FUNDAS = "ofertas-meli:config";
 
 export interface ConfigOfertasFundas {
-  /** relámpago, Buen Fin, todos los días y ofertas con aporte se confirman solas */
+  /** SOLO las ofertas con aporte: relámpago, Buen Fin y todos los días se confirman siempre */
   automatico: boolean;
 }
 

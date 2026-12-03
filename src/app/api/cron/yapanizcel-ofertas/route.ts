@@ -17,7 +17,11 @@ export const maxDuration = 800;
  *    del día en cuanto termina la de ayer).
  *  - `?que=aporte` cada hora: revisa las ofertas con aporte de MELI y acepta
  *    las que cumplen el PV MELI.
- * Con «Confirmar solas» apagado, solo revisa las de aporte y no inscribe nada.
+ * La casilla «Aceptar solas las de aporte» manda SOLO sobre las de aporte
+ * (dueño, 2-dic-2026: «sí se acepte automático pero que no acepte las que son
+ * con aporte»): relámpago, Buen Fin y todos los días se confirman siempre.
+ * Hasta ese día la casilla apagaba todo y las fundas llevaban desde el 16-nov
+ * sin oferta de todos los días.
  */
 export async function GET(req: NextRequest) {
   if (!esCron(req)) return NextResponse.json({ error: "No autorizado." }, { status: 401 });
@@ -30,10 +34,6 @@ export async function GET(req: NextRequest) {
       const { automatico } = await leerConfigOfertasFundas(admin, c.id);
       const cliente = await clienteDeCuenta(admin, c.id);
       if (que === "promos") {
-        if (!automatico) {
-          resultados.push({ cuenta: c.nickname, omitido: "Confirmar solas está apagado" });
-          continue;
-        }
         const { relampagos, buenFin } = await confirmarPromosFundas(admin, cliente, c.id, "cron");
         resultados.push({
           cuenta: c.nickname,
