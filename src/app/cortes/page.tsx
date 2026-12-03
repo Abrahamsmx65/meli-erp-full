@@ -532,6 +532,7 @@ export default async function CorteGeneral({ searchParams }: { searchParams: Pro
                                 <span key={c} className="inline-flex items-center gap-1 whitespace-nowrap">
                                   <PuntoCanal canal={c} />
                                   {CANAL_CORTO[c] ?? NOMBRE_CANAL[c]}
+                                  {m.unidadesPorCanal?.[c] != null && <span className="cifra texto-2">· {n(m.unidadesPorCanal[c]!)}</span>}
                                 </span>
                               ))}
                             </span>
