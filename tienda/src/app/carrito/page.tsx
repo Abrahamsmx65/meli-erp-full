@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Carrito } from "@/components/vista-carrito";
 
-export const metadata: Metadata = { title: "Carrito" };
+export const metadata: Metadata = { title: "Carrito", robots: { index: false } };
 
 export default function PaginaCarrito() {
   return (

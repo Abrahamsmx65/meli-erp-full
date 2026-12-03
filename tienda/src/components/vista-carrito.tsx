@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { pesos } from "@/lib/tienda";
+import { tituloCorto } from "@/lib/catalogo-vista";
 import { useCarrito } from "./carrito";
 import { useResumen } from "./resumen-carrito";
 
@@ -11,9 +12,13 @@ export function Carrito() {
 
   if (!renglones.length) {
     return (
-      <p className="nota">
-        Tu carrito está vacío. <Link href="/">Ver el catálogo</Link>
-      </p>
+      <div className="vacio">
+        <h2>Tu carrito está vacío</h2>
+        <p className="suave">Elige tus pares y aquí los vas a ver, con el envío y el total.</p>
+        <Link href="/tienda" className="boton">
+          Ver el calzado
+        </Link>
+      </div>
     );
   }
   if (!resumen) return <p className="suave">{cargando ? "Revisando existencias…" : "No pudimos revisar tu carrito. Recarga la página."}</p>;
@@ -31,10 +36,7 @@ export function Carrito() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {r.imagen ? <img src={r.imagen} alt="" /> : <span />}
               <div>
-                <div style={{ fontWeight: 600 }}>
-                  {r.modelo && <span className="modelo" style={{ fontSize: 20, marginRight: 6 }}>{r.modelo}</span>}
-                  {r.titulo ?? "Producto que ya no está a la venta"}
-                </div>
+                <div style={{ fontWeight: 600, lineHeight: 1.35 }}>{r.titulo ? tituloCorto(r.titulo) : "Producto que ya no está a la venta"}</div>
                 <div className="datos-chicos">{[r.color, r.talla ? `Talla ${r.talla}` : null].filter(Boolean).join(" · ")}</div>
                 {sin ? (
                   <div className="datos-chicos" style={{ color: "var(--alerta)" }}>Agotado: quítalo para pagar</div>
@@ -47,8 +49,7 @@ export function Carrito() {
                       value={r.cantidad}
                       onChange={(e) => fijar(r.skuId, Number(e.target.value))}
                       aria-label="Cantidad"
-                      style={{ height: 32, borderRadius: 4, border: "1px solid var(--linea)", background: "var(--hoja)" }}
-                    >
+                                >
                       {Array.from({ length: Math.max(r.cantidad, Math.min(10, r.disponible ?? 1)) }, (_, i) => i + 1).map((n) => (
                         <option key={n} value={n}>
                           {n}

@@ -26,7 +26,7 @@ en el acto, y lo que vende TikTok deja de ofrecerse aquí.
 | `SUPABASE_URL` | La misma del ERP. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Llave service_role (solo servidor; las tablas `tienda_*` no tienen políticas públicas). |
 | `TIENDA_ACCOUNT_ID` | `meli_accounts.id` de la cuenta cuyo almacén TikTok se vende. |
-| `TIENDA_URL` | La URL pública, p. ej. `https://getac.mx` (Mercado Pago regresa aquí). |
+| `TIENDA_URL` | `https://tienda.getac.app` (Mercado Pago regresa aquí; también es la base del sitemap y de los enlaces para Google). |
 | `MP_ACCESS_TOKEN` | Access token de PRODUCCIÓN de Mercado Pago (Tus integraciones → credenciales). |
 | `TIENDA_SESION_SECRET` | Cadena larga al azar (firma de sesiones y códigos). |
 | `TIENDA_SECRET` | Cadena larga al azar, **la misma** en el ERP: autoriza el aviso al ERP. |
@@ -34,7 +34,7 @@ en el acto, y lo que vende TikTok deja de ofrecerse aquí.
 | `CRON_SECRET` | Para `/api/cron/expirar`. |
 | `RESEND_API_KEY`, `CORREO_REMITENTE` | Correos de código y de pago. El remitente debe ser de un dominio verificado en Resend: `onboarding@resend.dev` solo entrega al dueño de la cuenta de Resend. |
 | `INFLUENCERS_WHATSAPP` | WhatsApp del dueño con lada (5233…) para el catálogo de creadores `/influencers`. Opcional. |
-| `ENVIO_COSTO`, `ENVIO_GRATIS_DESDE` | Costo de envío (149 por omisión) y desde cuánto es gratis (999 por omisión). |
+| `ENVIO_COSTO`, `ENVIO_GRATIS_DESDE` | Vacías (o `0`): el envío es GRATIS siempre porque la guía de $100 ya va en el precio (dueño, 3-dic-2026). Solo se ponen si algún día se cobra aparte. |
 
 En el **ERP** van `TIENDA_SECRET` (la misma), `TIENDA_URL` (para el enlace de
 la pantalla) y `MP_ACCESS_TOKEN` (para devolver el dinero al cancelar).

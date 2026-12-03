@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { refrescarCatalogoAmazon } from "@/lib/servicios/catalogo-amazon";
 import { refrescarCatalogoTienda } from "@/lib/servicios/tienda-catalogo";
+import { refrescarResenasTienda } from "@/lib/servicios/tienda-resenas";
 import { clienteAdmin } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +37,15 @@ export async function GET(req: NextRequest) {
       resultados.push({ cuenta: t.account_id, ...(await refrescarCatalogoTienda(admin, t.account_id, Math.min(restante, 150_000), { todo })) });
     } catch (err) {
       resultados.push({ cuenta: t.account_id, error: (err as Error).message });
+    }
+    // Las reseñas de MELI de cada modelo (una vez al día por modelo), con su propio rato.
+    const paraResenas = Math.min(40_000, 285_000 - (Date.now() - inicio) - 60_000);
+    if (paraResenas > 10_000) {
+      try {
+        resultados.push({ cuenta: t.account_id, resenas: await refrescarResenasTienda(admin, t.account_id, paraResenas) });
+      } catch (err) {
+        resultados.push({ cuenta: t.account_id, resenas: { error: (err as Error).message } });
+      }
     }
     const queda = 285_000 - (Date.now() - inicio);
     if (queda < 60_000) continue;
