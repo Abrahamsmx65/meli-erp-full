@@ -8,6 +8,7 @@ import { fechaMx } from "@/lib/servicios/ventas-monitor";
 import { Ficha } from "@/components/tiles";
 import { Aviso, Cifras, Encabezado, Pagina, Seccion, SinCuenta, Tabla } from "@/components/ui/pagina";
 import { Pestanas } from "@/components/ui/pestanas";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 export const dynamic = "force-dynamic";
 
@@ -336,8 +337,10 @@ export default async function AnioDelNegocio({ searchParams }: { searchParams: P
                       {a.modelos.map((f) => (
                         <tr key={f.modelo}>
                           <td>
-                            {f.modelo}
-                            {f.parcial ? <span className="chip ml-2 text-[11px]">sin costo algún mes</span> : null}
+                            <ConFoto modelo={f.modelo}>
+                              {f.modelo}
+                              {f.parcial ? <span className="chip ml-2 text-[11px]">sin costo algún mes</span> : null}
+                            </ConFoto>
                           </td>
                           <td>{f.categoria}</td>
                           <td className="num cifra">{n(f.unidades)}</td>

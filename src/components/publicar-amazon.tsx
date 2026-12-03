@@ -15,6 +15,7 @@ import { nombreColorEspanol } from "@/lib/tiktok/publicar";
 import type { ModeloAmazon } from "@/lib/servicios/amazon-publicar";
 import type { PublicacionGuardada } from "@/lib/servicios/meli-publicar";
 import { Aviso, Seccion, Vacio } from "@/components/ui/pagina";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 interface ColorForma {
   llave: number;
@@ -345,7 +346,9 @@ export function PublicarAmazon({
               return (
                 <li key={p.id} className="p-4 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold">{p.modelo}</span>
+                    <ConFoto modelo={p.modelo}>
+                      <span className="font-semibold">{p.modelo}</span>
+                    </ConFoto>
                     <span className="texto-2">{p.titulo.slice(0, 70)}</span>
                     <span className="rounded-full border px-2 py-0.5 text-xs">
                       {p.estado === "publicando" ? "Creando…" : p.estado === "publicado" ? "Creado" : p.estado === "parcial" ? "Incompleto" : p.estado === "error" ? "Con error" : "Pendiente"}

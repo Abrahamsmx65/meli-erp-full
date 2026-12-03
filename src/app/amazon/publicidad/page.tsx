@@ -6,6 +6,7 @@ import { diasDeRango, fechaMx, normalizarRango } from "@/lib/servicios/ventas-mo
 import { Ficha } from "@/components/tiles";
 import { FiltroFechas } from "@/components/filtro-fechas";
 import { Aviso, Cifras, Encabezado, Pagina, Seccion, SinCuenta, Tabla } from "@/components/ui/pagina";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 export const dynamic = "force-dynamic";
 
@@ -140,7 +141,9 @@ export default async function PublicidadAmazon({
                 const gasto = f.gastoAds ?? 0;
                 return (
                   <tr key={f.modelo}>
-                    <td className="font-medium">{f.modelo}</td>
+                    <td className="font-medium">
+                      <ConFoto modelo={f.modelo}>{f.modelo}</ConFoto>
+                    </td>
                     <td className="num cifra font-semibold">{n(f.unidades)}</td>
                     <td className="num cifra">{pesos(f.importe)}</td>
                     <td className="num cifra">{gasto > 0 ? pesos(gasto) : "—"}</td>

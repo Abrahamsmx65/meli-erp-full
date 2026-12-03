@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { precioSinIva } from "@/lib/finanzas/calculadora-precios";
 import type { CalculadoraCargada, ContenedorFactura } from "@/lib/servicios/calculadora-precios";
 import type { EmpresaFactura } from "@/lib/finanzas/solicitud-factura";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 const din = (x: number | null | undefined) =>
   x == null || !Number.isFinite(x) ? "—" : "$" + x.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -270,8 +271,10 @@ export function CalculadoraFiscal({
               return (
                 <tr key={r.modelo}>
                   <td className="font-medium">
-                    {r.modelo}
-                    <div className="texto-tenue text-[11px]">{r.categoria ?? ""}</div>
+                    <ConFoto modelo={r.modelo}>
+                      {r.modelo}
+                      <div className="texto-tenue text-[11px]">{r.categoria ?? ""}</div>
+                    </ConFoto>
                   </td>
                   <td className="text-[12px]" style={{ color: f.color }} title={f.ayuda}>
                     {f.texto}

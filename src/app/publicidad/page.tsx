@@ -7,6 +7,7 @@ import { Ficha } from "@/components/tiles";
 import { FiltroFechas } from "@/components/filtro-fechas";
 import { Aviso, Ayuda, Cifras, Encabezado, Pagina, Seccion, SinCuenta, Tabla } from "@/components/ui/pagina";
 import { Pestanas } from "@/components/ui/pestanas";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 export const dynamic = "force-dynamic";
 
@@ -162,12 +163,14 @@ export default async function Publicidad({
                         {p.filas.map((f) => (
                           <tr key={f.modelo}>
                             <td className="font-medium">
-                              {f.modelo}
-                              {f.anuncios > 0 ? (
-                                <span className="ml-1.5 text-[11px] texto-tenue">
-                                  {f.anuncios} {f.anuncios === 1 ? "anuncio" : "anuncios"}
-                                </span>
-                              ) : null}
+                              <ConFoto modelo={f.modelo}>
+                                {f.modelo}
+                                {f.anuncios > 0 ? (
+                                  <span className="ml-1.5 text-[11px] texto-tenue">
+                                    {f.anuncios} {f.anuncios === 1 ? "anuncio" : "anuncios"}
+                                  </span>
+                                ) : null}
+                              </ConFoto>
                             </td>
                             <td className="num cifra font-semibold">{n(f.unidades)}</td>
                             <td className="num cifra">{pesos(f.importe)}</td>
@@ -275,7 +278,9 @@ export default async function Publicidad({
                           </tr>
                           {delGrupo.map((r) => (
                             <tr key={`${r.accion}|${r.modelo}`}>
-                              <td className="font-semibold">{r.modelo}</td>
+                              <td className="font-semibold">
+                                <ConFoto modelo={r.modelo}>{r.modelo}</ConFoto>
+                              </td>
                               <td
                                 className="font-semibold"
                                 style={{ color: COLOR_ACCION[r.accion], whiteSpace: "normal" }}

@@ -5,6 +5,7 @@ import type { Asignaciones, ClasePromo, RenglonPromo } from "@/lib/precios/promo
 import { NOMBRE_CLASE, ORDEN_CLASES, claveRenglon, precioMinimoAmazon } from "@/lib/precios/promociones";
 import type { CanalPrecios, ResultadoPrecio, RevisionPrecios } from "@/lib/servicios/precios-modelos";
 import { Aviso } from "@/components/ui/pagina";
+import { ConFoto } from "@/components/ui/foto-modelo";
 import { confirmar } from "@/components/ui/confirmar";
 import { ResultadoBuenFin, ResultadoRelampagos, leerUltimoBuenFin, pedirConfirmarBuenFin, pedirConfirmarRelampagos, type ConfirmacionRelampagos } from "@/components/confirmar-relampagos";
 
@@ -294,7 +295,9 @@ export function PreciosNumeros() {
             <tbody>
               {revision.objetivos.map((o) => (
                 <tr key={o.modelo} className="border-t hairline">
-                  <td className="px-2 py-1 font-semibold">{o.modelo}</td>
+                  <td className="px-2 py-1 font-semibold">
+                    <ConFoto modelo={o.modelo} tamano={24}>{o.modelo}</ConFoto>
+                  </td>
                   <td className="px-2 py-1 text-right cifra">{din(o.relampago)}</td>
                   <td className="px-2 py-1 text-right cifra">{din(o.normal)}</td>
                   <td className="px-2 py-1 text-right cifra">{din(o.pvpDeal)}</td>
@@ -347,7 +350,9 @@ export function PreciosNumeros() {
                 {revision.meli.map(filaMeli)}
                 {revision.amazon.map((a) => (
                   <tr key={a.sku} className="border-t hairline">
-                    <td className="px-2 py-1 cifra">{a.sku}</td>
+                    <td className="px-2 py-1 cifra">
+                      <ConFoto sku={a.sku} tamano={24}>{a.sku}</ConFoto>
+                    </td>
                     <td className="px-2 py-1">Amazon</td>
                     <td className="px-2 py-1">PVP deal</td>
                     <td className="px-2 py-1 texto-tenue">{a.estado ?? ""}</td>

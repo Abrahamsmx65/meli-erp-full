@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Aviso } from "./ui/pagina";
+import { ConFoto } from "./ui/foto-modelo";
 
 /**
  * Sección de datos fiscales: SOLO los SKUs que no tienen la información
@@ -311,7 +312,9 @@ export function DatosFiscales() {
                   const st = estado[m.modelo];
                   return (
                     <tr key={m.modelo}>
-                      <td className="font-medium">{m.modelo}</td>
+                      <td className="font-medium">
+                        <ConFoto modelo={m.modelo}>{m.modelo}</ConFoto>
+                      </td>
                       <td
                         className="max-w-64 truncate text-xs texto-2"
                        

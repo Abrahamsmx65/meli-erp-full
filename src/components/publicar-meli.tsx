@@ -15,6 +15,7 @@ import {
 import { nombreColorEspanol } from "@/lib/tiktok/publicar";
 import type { CategoriaConModelos, PublicacionGuardada } from "@/lib/servicios/meli-publicar";
 import { Aviso, Seccion, Vacio } from "@/components/ui/pagina";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 interface Foto {
   id: string;
@@ -547,7 +548,9 @@ export function PublicarMeli({
               return (
                 <li key={p.id} className="p-4 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold">{p.modelo}</span>
+                    <ConFoto modelo={p.modelo}>
+                      <span className="font-semibold">{p.modelo}</span>
+                    </ConFoto>
                     <span className="texto-2">{p.titulo}</span>
                     <span className="rounded-full border px-2 py-0.5 text-xs">
                       {p.estado === "publicando" ? "Publicando…" : p.estado === "publicado" ? "Publicado" : p.estado === "parcial" ? "Incompleto" : p.estado === "error" ? "Con error" : "Pendiente"}

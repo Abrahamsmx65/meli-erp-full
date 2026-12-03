@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { AceptarBuenFin, ResultadoPrecio } from "@/lib/servicios/precios-modelos";
 import { Aviso } from "@/components/ui/pagina";
 import { confirmar } from "@/components/ui/confirmar";
+import { ConFoto } from "@/components/ui/foto-modelo";
 import { agruparPorFamilia, partesDeDonde } from "@/lib/precios/buen-fin-grupos";
 
 export type ConfirmacionRelampagos = {
@@ -62,7 +63,9 @@ export function ResultadoRelampagos({ r, que = "relámpago inscritas" }: { r: Co
         <ul className="flex flex-col gap-0.5">
           {[...r.fallidas, ...r.inscritas].map((x, i) => (
             <li key={i}>
-              <span className="cifra">{x.donde}</span>{" "}
+              <ConFoto modelo={partesDeDonde(x.donde).modelo} tamano={22}>
+                <span className="cifra">{x.donde}</span>
+              </ConFoto>{" "}
               <span style={{ color: x.ok ? "var(--exito-texto)" : "var(--estado-critico)" }}>
                 {x.ok ? "✓" : "✗"} {x.detalle}
               </span>
@@ -307,7 +310,9 @@ export function ResultadoBuenFin({ r, fin, api = API_CALZADO }: { r: Confirmacio
                         }
                       />
                     ) : null}
-                    <strong>{g.modelo}</strong>
+                    <ConFoto modelo={g.modelo} tamano={24}>
+                  <strong>{g.modelo}</strong>
+                </ConFoto>
                     <span className="texto-tenue">
                       {g.promocion} · {g.renglones.length} {g.renglones.length === 1 ? "publicación" : "publicaciones"} · querías{" "}
                       {din(a.queriamos)}
@@ -357,7 +362,9 @@ export function ResultadoBuenFin({ r, fin, api = API_CALZADO }: { r: Confirmacio
           {familiasOtras.map((g) => (
             <details key={g.clave}>
               <summary>
-                <strong>{g.modelo}</strong>{" "}
+                <ConFoto modelo={g.modelo} tamano={24}>
+                  <strong>{g.modelo}</strong>
+                </ConFoto>{" "}
                 <span className="texto-tenue">
                   {g.promocion} · {g.renglones.length} {g.renglones.length === 1 ? "publicación" : "publicaciones"}
                 </span>{" "}

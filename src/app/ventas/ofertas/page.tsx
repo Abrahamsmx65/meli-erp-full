@@ -5,6 +5,7 @@ import type { DecisionOferta } from "@/lib/precios/ofertas-aporte";
 import { Aviso, Cifras, Encabezado, Pagina, Seccion, SinCuenta } from "@/components/ui/pagina";
 import { Pestanas } from "@/components/ui/pestanas";
 import { Ficha } from "@/components/tiles";
+import { ConFoto } from "@/components/ui/foto-modelo";
 import { ControlesOfertas } from "@/components/ofertas-meli";
 import { ConfirmarBuenFin, ConfirmarRelampagos } from "@/components/confirmar-relampagos";
 import { TablaOfertas, TablaPromocionesOfertas } from "@/components/tabla-ofertas";
@@ -52,7 +53,9 @@ export default async function OfertasMeli() {
             <ul className="mt-1 text-xs">
               {ultima.fallidas.slice(0, 20).map((f, i) => (
                 <li key={i}>
-                  {f.modelo} · {f.itemId} · {f.nombre}: {f.error}
+                  <ConFoto modelo={f.modelo} tamano={22}>
+                    {f.modelo} · {f.itemId} · {f.nombre}: {f.error}
+                  </ConFoto>
                 </li>
               ))}
             </ul>
