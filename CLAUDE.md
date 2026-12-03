@@ -2551,6 +2551,14 @@ guárdala numerada.
   las ACTIVAS primero (`emparejarAmazon`), con el catálogo por ASIN y la
   ficha capturada de cada una, y `elegirFotosPorColor` descarta la foto
   principal que se repite en dos o más colores mientras haya otra propia.
+  **Y en el CATÁLOGO COMPLETO se preguntan TODOS los ASINs del color, no
+  dos** (`agruparAmazon`, se quitó `ASINS_POR_COLOR`; dueño, 2-dic-2026: «en
+  color negro sale el color beige y en varios está así, no cambia de
+  color»): en GT135 las fotos negras viven solo en las tallas 25 y 28 y las
+  dos que se preguntaban (23 y 24) traían el beige; igual Café oscuro
+  (26 y 27) y Café tostado (25 y 28), y GT130 entero. Con todas las tallas
+  leídas, `elegirFotosPorColor` sí encuentra la propia. Son ~5,400 ASINs
+  de calzado contra ~2,000 que se leían; la pasada nocturna los completa.
   **CATÁLOGO COMPLETO** (`tienda/` → `/catalogo`; `tienda/catalogo-amazon.ts`
   motor puro con pruebas, `servicios/catalogo-amazon.ts`; dueño, 5-oct-2026:
   «un catálogo de todos los productos que tenemos aunque no estén activos

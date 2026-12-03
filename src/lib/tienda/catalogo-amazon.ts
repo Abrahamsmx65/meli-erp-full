@@ -15,8 +15,14 @@ import { compararTallas, elegirFotosPorColor } from "./catalogo";
 import { normalizarCategoria, SIN_CATEGORIA_CATALOGO } from "../categoria";
 import { PARAMETROS_POR_OMISION, renglonesDePrecio, type ParametrosPrecioTikTok } from "../tiktok/precios";
 
-/** ASINs que se le preguntan al catálogo por color: con dos casi siempre hay una con fotos propias. */
-export const ASINS_POR_COLOR = 2;
+/**
+ * Por color se le preguntan al catálogo TODOS sus ASINs (una talla = un
+ * ASIN), no solo dos: Amazon le pone a muchas tallas las fotos de OTRO color
+ * (el «representativo» de la familia) y las fotos propias viven a veces en
+ * una sola talla. GT135, 2-dic-2026: Negro, Café oscuro y Café tostado
+ * salían con las fotos del Beige porque las dos tallas que se preguntaban
+ * (23 y 24) traían el beige, y las fotos negras estaban en la 25 y la 28.
+ */
 
 /**
  * Los GT viejos (hasta el GT100) no entran: dueño, 5-oct-2026, «hay muchos
@@ -42,7 +48,7 @@ export interface FilaAmazon {
 
 export interface ColorAmazon {
   codigo: string;
-  /** ASINs en orden de preferencia (activos primero), hasta ASINS_POR_COLOR */
+  /** TODOS los ASINs del color en orden de preferencia (activos primero) */
   asins: string[];
   tallas: string[];
   activo: boolean;
@@ -83,7 +89,7 @@ export function agruparAmazon(filas: FilaAmazon[]): ModeloAmazon[] {
           const orden = c.asins.map((a, i) => ({ ...a, i })).sort((a, b) => Number(b.activo) - Number(a.activo) || a.i - b.i);
           return {
             codigo,
-            asins: orden.slice(0, ASINS_POR_COLOR).map((a) => a.asin),
+            asins: orden.map((a) => a.asin),
             tallas: [...c.tallas].sort(compararTallas),
             activo: orden.some((a) => a.activo),
           };

@@ -4,9 +4,10 @@
  * (`tienda/` → `/catalogo`). Pedido del dueño, 5-oct-2026.
  *
  *  · De `amazon_listings` salen modelos, colores y tallas; por color se le
- *    preguntan al catálogo de Amazon hasta `ASINS_POR_COLOR` ASINs, los
- *    activos primero (`fichasDeCatalogo`: fotos, clasificación y título en
- *    una sola llamada por cada 20).
+ *    preguntan al catálogo de Amazon TODOS sus ASINs, los activos primero
+ *    (`fichasDeCatalogo`: fotos, clasificación y título en una sola llamada
+ *    por cada 20), porque las fotos propias de un color a veces viven en una
+ *    sola talla y las demás traen las de otro color (`elegirFotosPorColor`).
  *  · Lo que Amazon contesta se guarda por ASIN en `app_cache` clave
  *    `catalogo-amazon:asins` y se relee cada `DIAS_RELEER`: la primera vez
  *    son miles de ASINs y se avanza por lotes con el tiempo que haya; lo ya

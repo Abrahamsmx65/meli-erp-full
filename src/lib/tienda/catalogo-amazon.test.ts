@@ -24,6 +24,29 @@ describe("catálogo completo desde Amazon", () => {
     expect(m[0].colores[0]).toMatchObject({ codigo: "BLK", tallas: ["23"], activo: false });
   });
 
+  it("pregunta por TODOS los ASINs del color, no solo dos (GT135 Negro: las fotos propias estaban en la 25 y la 28)", () => {
+    const m = agruparAmazon([
+      { seller_sku: "GT135-BLK-23-MX", asin: "K23", estado: "Inactive", titulo: null },
+      { seller_sku: "GT135-BLK-24-MX", asin: "K24", estado: "Inactive", titulo: null },
+      { seller_sku: "GT135-BLK-25-MX", asin: "K25", estado: "Inactive", titulo: null },
+      { seller_sku: "GT135-BLK-28-MX", asin: "K28", estado: "Active", titulo: null },
+      { seller_sku: "GT135-BEIGE-26-MX", asin: "G26", estado: "Active", titulo: null },
+    ]);
+    const negro = m[0].colores.find((c) => c.codigo === "BLK")!;
+    expect(negro.asins).toEqual(["K28", "K23", "K24", "K25"]);
+    const beige = ["beige1.jpg", "beige2.jpg"];
+    const fichas = new Map([
+      ["G26", { f: beige, c: null, t: null }],
+      ["K28", { f: beige, c: null, t: null }],
+      ["K23", { f: beige, c: null, t: null }],
+      ["K24", { f: beige, c: null, t: null }],
+      ["K25", { f: ["negro1.jpg", "negro2.jpg"], c: null, t: null }],
+    ]);
+    const r = armarCatalogoAmazon(m, fichas, new Map());
+    expect(r[0].colores.find((c) => c.color === "Negro")?.fotos).toEqual(["negro1.jpg", "negro2.jpg"]);
+    expect(r[0].colores.find((c) => c.color === "Beige")?.fotos).toEqual(beige);
+  });
+
   it("solo con fotos, categoría del ERP y si no la de Amazon", () => {
     const m = agruparAmazon(filas);
     const fichas = new Map([
