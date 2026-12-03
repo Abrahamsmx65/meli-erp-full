@@ -6,6 +6,7 @@ import { Estado, colorEstado, etiquetaEstado } from "./estado";
 import { BarraCobertura } from "./tiles";
 import { terminosDeBusqueda } from "@/lib/reporte/filtro";
 import { BotonDescarga } from "@/components/ui/boton-descarga";
+import { ConFoto, FotoModelo } from "@/components/ui/foto-modelo";
 
 export interface FilaSkuPlan {
   sku: string;
@@ -256,6 +257,9 @@ export function TablasPlan({
                 {cajasFiltradas.slice(0, 500).map((c) => (
                   <tr key={c.codigo}>
                     <td>
+                      <div className="flex items-start gap-2">
+                      <FotoModelo modelo={c.modelo} color={c.color} tamano={28} />
+                      <div className="min-w-0">
                       <div
                         className="font-medium"
                         style={c.cantidadOpcional > 0 ? { color: "var(--alerta-texto)" } : undefined}
@@ -273,6 +277,8 @@ export function TablasPlan({
                           {c.deMas ? ` · sobra ${c.deMas}` : ""}
                         </div>
                       ) : null}
+                      </div>
+                      </div>
                     </td>
                     <td className="text-sm">{c.almacen}</td>
                     <td className="text-sm">{c.esCorrida ? "Corrida" : `Talla ${c.talla}`}</td>
@@ -335,12 +341,14 @@ export function TablasPlan({
                 {lineasFiltradas.slice(0, 500).map((l) => (
                   <tr key={l.sku}>
                     <td>
-                      <a
-                        href={`/sku/${encodeURIComponent(l.sku)}`}
-                        className="font-medium decoration-dotted underline-offset-2 enlace"
-                      >
-                        {l.sku}
-                      </a>
+                      <ConFoto modelo={l.modelo} color={l.color} sku={l.sku}>
+                        <a
+                          href={`/sku/${encodeURIComponent(l.sku)}`}
+                          className="font-medium decoration-dotted underline-offset-2 enlace"
+                        >
+                          {l.sku}
+                        </a>
+                      </ConFoto>
                       {l.factorCorreccion > 1.15 ? (
                         <div className="text-xs texto-tenue">
                           demanda ×{l.factorCorreccion.toFixed(2)} por {l.diasSinStock} días agotado

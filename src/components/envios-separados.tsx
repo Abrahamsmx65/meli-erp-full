@@ -5,6 +5,7 @@ import { partirPorOpcionales } from "@/lib/reporte/opcionales";
 import { BotonDescarga } from "@/components/ui/boton-descarga";
 import type { FilaCajaPlan } from "@/components/tablas-plan";
 import { Aviso } from "@/components/ui/pagina";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 interface Grupo {
   grupo: string;
@@ -226,7 +227,9 @@ function TarjetaEnvio({ grupo, cajas }: { grupo: Grupo; cajas: FilaCajaPlan[] })
             <tbody>
               {porSku.map((s) => (
                 <tr key={s.sku}>
-                  <td className="font-medium">{s.sku}</td>
+                  <td className="font-medium">
+                    <ConFoto sku={s.sku}>{s.sku}</ConFoto>
+                  </td>
                   <td>{s.talla}</td>
                   <td className="num cifra">{n(s.pares)}</td>
                 </tr>
@@ -270,7 +273,7 @@ function FilaCajaEnvio({
         <td>{c.almacen}</td>
         <td className="text-xs">{c.pedido || "—"}</td>
         <td className="font-medium" style={colorOpcional}>
-          {c.modelo}
+          <ConFoto modelo={c.modelo} color={c.color}>{c.modelo}</ConFoto>
         </td>
         <td>{c.color || "—"}</td>
         <td>

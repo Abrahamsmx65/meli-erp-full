@@ -9,6 +9,7 @@
  * un lugar entero, como el barco de las fundas) no sale.
  */
 import { Fragment, useMemo, useState } from "react";
+import { ConFoto } from "@/components/ui/foto-modelo";
 import type { InversionCategoria, InversionEnBodega, InversionModelo } from "@/lib/servicios/inventario";
 
 type Lugar = "enBodega" | "enCamino" | "enFull" | "enFba" | "enTikTok";
@@ -285,7 +286,9 @@ export function CategoriasExistencias({
                         <tr key={`${c.categoria}:${m.modelo}`} className="text-[13px]" style={{ background: "var(--surface-2)" }}>
                           <td>
                             <span className="flex items-center gap-2 pl-6">
-                              <span className="font-medium">{m.modelo}</span>
+                              <ConFoto modelo={m.modelo}>
+                                <span className="font-medium">{m.modelo}</span>
+                              </ConFoto>
                               <span className="text-[11px] texto-tenue cifra">{pesos(m.costo)} c/u</span>
                               {m.porPromedio ? (
                                 <span

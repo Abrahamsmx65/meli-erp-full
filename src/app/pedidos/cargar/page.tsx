@@ -16,6 +16,7 @@ import { CargarPedidosLote } from "@/components/cargar-pedidos-lote";
 import { ListaPedidos } from "@/components/lista-pedidos";
 import { Aviso, Cifras, Encabezado, Frescura, Pagina, SinCuenta } from "@/components/ui/pagina";
 import { Pestanas } from "@/components/ui/pestanas";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -200,7 +201,13 @@ export default async function CargarPedidos() {
                       {confirmacion.map((c) => (
                         <tr key={c.pedido}>
                           <td className="font-medium">{c.pedido}</td>
-                          <td className="text-xs">{c.modelos.join(", ") || "—"}</td>
+                          <td className="text-xs">
+                            {c.modelos.length ? (
+                              <ConFoto modelo={c.modelos[0]} tamano={24}>{c.modelos.join(", ")}</ConFoto>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
                           <td className="num cifra">
                             {n(c.paresErp)}
                             {c.paresSheet != null && c.paresSheet !== c.paresErp ? (
@@ -280,7 +287,15 @@ export default async function CargarPedidos() {
                         <tr key={p.pedido}>
                           <td className="font-medium">{p.pedido}</td>
                           <td className="text-xs">{p.fabrica ?? "—"}</td>
-                          <td className="text-xs">{p.modelos ?? "—"}</td>
+                          <td className="text-xs">
+                            {p.modelos ? (
+                              <ConFoto modelo={p.modelos.split(/[,\s/]+/).filter(Boolean)[0]} tamano={24}>
+                                {p.modelos}
+                              </ConFoto>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
                           <td className="num cifra">{p.pares != null ? n(p.pares) : "—"}</td>
                           <td className="text-xs">{p.embarque ?? "—"}</td>
                         </tr>

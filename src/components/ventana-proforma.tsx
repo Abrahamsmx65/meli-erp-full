@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 export interface LineaProforma {
   modelo: string;
@@ -244,13 +245,15 @@ export function VentanaProforma({
                 return (
                   <tr key={i}>
                     <td>
-                      <input
-                        value={a.modelo ?? l.modelo}
-                        onChange={(ev) => ajustar(i, { modelo: ev.target.value })}
-                        className="w-24 rounded border px-1.5 py-0.5 text-sm font-medium"
-                        style={{ borderColor: "var(--borde)", background: "transparent" }}
-                        aria-label={`Modelo del renglón ${i + 1}`}
-                      />
+                      <ConFoto modelo={a.modelo?.trim() || l.modelo} color={a.color?.trim() || l.color} tamano={24}>
+                        <input
+                          value={a.modelo ?? l.modelo}
+                          onChange={(ev) => ajustar(i, { modelo: ev.target.value })}
+                          className="w-24 rounded border px-1.5 py-0.5 text-sm font-medium"
+                          style={{ borderColor: "var(--borde)", background: "transparent" }}
+                          aria-label={`Modelo del renglón ${i + 1}`}
+                        />
+                      </ConFoto>
                     </td>
                     <td>
                       <input

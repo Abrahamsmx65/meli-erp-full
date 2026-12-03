@@ -6,6 +6,7 @@ import { partirPorOpcionales, textoDeMas } from "@/lib/reporte/opcionales";
 import { Ficha } from "@/components/tiles";
 import { Aviso, Cifras } from "@/components/ui/pagina";
 import { Pestanas, type Pestana } from "@/components/ui/pestanas";
+import { ConFoto, FotoModelo } from "@/components/ui/foto-modelo";
 
 function n(x: number): string {
   return Math.round(x).toLocaleString("es-MX");
@@ -215,7 +216,9 @@ export function CajasFba({
                         <tbody>
                           {plan.sinCajaEnBodega.map((f) => (
                             <tr key={f.sku}>
-                              <td className="font-medium">{f.sku}</td>
+                              <td className="font-medium">
+                                <ConFoto sku={f.sku}>{f.sku}</ConFoto>
+                              </td>
                               <td className="num cifra">{n(f.pares)}</td>
                             </tr>
                           ))}
@@ -245,7 +248,9 @@ export function CajasFba({
                         <tbody>
                           {plan.faltanteConCaja.map((f) => (
                             <tr key={f.sku}>
-                              <td className="font-medium">{f.sku}</td>
+                              <td className="font-medium">
+                                <ConFoto sku={f.sku}>{f.sku}</ConFoto>
+                              </td>
                               <td className="num cifra">{n(f.enPlan)}</td>
                               <td className="num cifra">{n(f.pares)}</td>
                             </tr>
@@ -285,7 +290,9 @@ export function CajasFba({
                     <tbody>
                       {plan.sinAmarre.map((s) => (
                         <tr key={s.sku}>
-                          <td className="font-medium">{s.sku}</td>
+                          <td className="font-medium">
+                            <ConFoto sku={s.sku}>{s.sku}</ConFoto>
+                          </td>
                           <td className="num cifra">{n(s.unidades)}</td>
                           <td className="num cifra">{n(s.faltante)}</td>
                         </tr>
@@ -413,7 +420,9 @@ function SeccionEnvio({
               <tbody>
                 {envio.porSku.map((s) => (
                   <tr key={s.sku}>
-                    <td className="font-medium">{s.sku}</td>
+                    <td className="font-medium">
+                      <ConFoto sku={s.sku}>{s.sku}</ConFoto>
+                    </td>
                     <td>{s.talla}</td>
                     <td className="num cifra">{n(s.pares)}</td>
                   </tr>
@@ -472,6 +481,9 @@ function FilaCaja({
   return (
     <tr>
       <td>
+        <div className="flex items-start gap-2">
+        <FotoModelo modelo={c.modelo} color={c.color} tamano={28} />
+        <div className="min-w-0">
         <div
           className="font-medium"
           style={opcionales > 0 ? { color: "var(--estado-critico)" } : undefined}
@@ -494,6 +506,8 @@ function FilaCaja({
             {deMas ? ` · sobra ${deMas}` : ""}
           </div>
         ) : null}
+        </div>
+        </div>
       </td>
       <td className="text-sm">{c.almacen}</td>
       <td className="text-sm">{c.esCorrida ? "Corrida" : `Talla ${c.talla}`}</td>

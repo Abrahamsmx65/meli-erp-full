@@ -4,6 +4,7 @@ import { leerPlanParcial, obtenerPlan, type PlanGuardado } from "@/lib/servicios
 import { FormularioCorrida, FormularioMapeo } from "@/components/pendientes";
 import { Encabezado, Pagina, Seccion, SinCuenta, Vacio } from "@/components/ui/pagina";
 import { Pestanas } from "@/components/ui/pestanas";
+import { ConFoto, FotoModelo } from "@/components/ui/foto-modelo";
 import Link from "next/link";
 import { grupoDeDevolucion } from "@/lib/tiktok/devoluciones";
 
@@ -113,9 +114,14 @@ export default async function Pendientes() {
                           {sinCorrida.map((s) => (
                             <tr key={`${s.almacen}-${s.skuCaja}`}>
                               <td>
-                                <div className="font-medium">{s.skuCaja}</div>
-                                <div className="text-xs texto-tenue">
-                                  {s.modelo} · {s.color}
+                                <div className="flex items-start gap-2">
+                                  <FotoModelo modelo={s.modelo} color={s.color} tamano={28} />
+                                  <div className="min-w-0">
+                                    <div className="font-medium">{s.skuCaja}</div>
+                                    <div className="text-xs texto-tenue">
+                                      {s.modelo} · {s.color}
+                                    </div>
+                                  </div>
                                 </div>
                               </td>
                               <td className="text-sm">{s.almacen}</td>
@@ -166,7 +172,9 @@ export default async function Pendientes() {
                         <tbody>
                           {sinAmarre.slice(0, 400).map((s) => (
                             <tr key={s.skuConstruido}>
-                              <td className="font-medium">{s.skuConstruido}</td>
+                              <td className="font-medium">
+                                <ConFoto modelo={s.modelo} color={s.color}>{s.skuConstruido}</ConFoto>
+                              </td>
                               <td className="text-sm">{s.modelo}</td>
                               <td className="text-sm">{s.color}</td>
                               <td className="text-sm">{s.talla}</td>
@@ -228,7 +236,9 @@ export default async function Pendientes() {
                       <ul className="mt-2 flex flex-wrap gap-2 text-sm">
                         {rojosTikTok.map((r) => (
                           <li key={r.sku} className="rounded-lg border px-2 py-1" style={{ borderColor: "var(--grid)" }}>
-                            <span className="font-medium">{r.sku}</span>
+                            <ConFoto sku={r.sku} tamano={22}>
+                              <span className="font-medium">{r.sku}</span>
+                            </ConFoto>
                             <span className="cifra ml-2" style={{ color: "var(--critico-texto)" }}>{r.saldo}</span>
                           </li>
                         ))}
@@ -243,7 +253,9 @@ export default async function Pendientes() {
                       <ul className="mt-2 flex flex-col gap-1 text-sm">
                         {desfasesTikTok.slice(0, 40).map((d) => (
                           <li key={d.sku} className="rounded-lg border px-2 py-1" style={{ borderColor: "var(--grid)" }}>
-                            <span className="font-medium">{d.sku}</span>
+                            <ConFoto sku={d.sku} tamano={22}>
+                              <span className="font-medium">{d.sku}</span>
+                            </ConFoto>
                             <span className="ml-2 texto-2">
                               kardex <b className="cifra">{d.kardex}</b> · bodega{" "}
                               <b className="cifra">{d.estante ?? "—"}</b> · desde{" "}

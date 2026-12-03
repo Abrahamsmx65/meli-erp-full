@@ -2,6 +2,7 @@
 
 import { Fragment, useMemo, useState } from "react";
 import { Ayuda } from "@/components/ui/pagina";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 interface Renglon {
   modelo: string;
@@ -187,7 +188,7 @@ export function PedidoPorModelo({ renglones }: { renglones: Renglon[] }) {
                   <span aria-hidden="true" className="texto-tenue">
                     {abierto === m.modelo ? "▾ " : "▸ "}
                   </span>
-                  {m.modelo}
+                  <ConFoto modelo={m.colores[0]?.modelo ?? m.modelo}>{m.modelo}</ConFoto>
                   {m.colores.some((c) => c.familia) ? (
                     <span className="texto-tenue ml-2 text-xs font-normal">
                       familia · {[...new Set(m.colores.map((c) => c.modelo))].join(", ")}
@@ -271,7 +272,9 @@ function DetalleColor({ r }: { r: Renglon }) {
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <span className="font-semibold">
-              {r.familia ? `${r.modelo} ${r.color || "(sin color)"}` : r.color || "(sin color)"}
+              <ConFoto modelo={r.modelo} color={r.color} tamano={24}>
+                {r.familia ? `${r.modelo} ${r.color || "(sin color)"}` : r.color || "(sin color)"}
+              </ConFoto>
             </span>
             <span className="cifra text-sm">
               {n(r.cajasSugeridas)} cajas · {n(r.paresSugeridos)} pares

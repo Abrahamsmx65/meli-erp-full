@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LigarColores, type ColorFantasma, type ColorLigado } from "./ligar-colores";
 import { Aviso } from "@/components/ui/pagina";
+import { ConFoto } from "@/components/ui/foto-modelo";
 import { confirmar } from "@/components/ui/confirmar";
 
 interface Contenedor {
@@ -263,7 +264,13 @@ export function ListaPedidos({ pedidos: iniciales }: { pedidos: Pedido[] }) {
                       ) : null}
                     </td>
                     <td className="max-w-64 text-xs" title={p.modelosLista.join(", ")}>
-                      {p.modelosLista.length ? p.modelosLista.join(", ") : "—"}
+                      {p.modelosLista.length ? (
+                        <ConFoto modelo={p.modelosLista[0]} tamano={24}>
+                          {p.modelosLista.join(", ")}
+                        </ConFoto>
+                      ) : (
+                        "—"
+                      )}
                       {p.sinSku?.length ? (
                         <div
                           className="mt-0.5 text-[11px] font-medium"
@@ -663,7 +670,9 @@ function AsignarContenedor({
                 const valor = cantidades[l.id] ?? 0;
                 return (
                   <tr key={l.id}>
-                    <td className="font-medium">{l.modelo}</td>
+                    <td className="font-medium whitespace-nowrap">
+                      <ConFoto modelo={l.modelo} color={l.color}>{l.modelo}</ConFoto>
+                    </td>
                     <td>{l.color}</td>
                     <td className="cifra">
                       {l.talla || <span className="texto-tenue">corrida</span>}
@@ -973,6 +982,7 @@ function EditarRenglones({
                 return (
                   <tr key={l.id} style={marcada ? { opacity: 0.5 } : undefined}>
                     <td>
+                      <ConFoto modelo={l.modelo} color={l.color} tamano={24}>
                       <input
                         value={v.modelo}
                         disabled={marcada}
@@ -981,6 +991,7 @@ function EditarRenglones({
                         style={{ ...estiloCampo(v.modelo !== l.modelo), ...tachado }}
                         aria-label={`Modelo de ${l.modelo} ${l.color}`}
                       />
+                      </ConFoto>
                     </td>
                     <td>
                       <input
