@@ -2559,6 +2559,19 @@ guárdala numerada.
   (26 y 27) y Café tostado (25 y 28), y GT130 entero. Con todas las tallas
   leídas, `elegirFotosPorColor` sí encuentra la propia. Son ~5,400 ASINs
   de calzado contra ~2,000 que se leían; la pasada nocturna los completa.
+  **Y las fotos que MANDAN son las CAPTURADAS en la publicación de cada
+  SKU** (`fotosPropiasPorSku` en `amazon/fotos-publicacion.ts`, Listings
+  Items sin heredar las del padre; `FichaGuardada.p` en
+  `catalogo-amazon:asins`, `[]` = sin propias, ausente = sin preguntar;
+  3-dic-2026): la pasada nocturna releyó los 4,280 ASINs y el catálogo
+  público ya devolvía el beige también para la talla 25 del negro —Amazon
+  presta a TODAS las tallas las fotos del color representativo—, así que de
+  él no se distingue lo propio. `armarCatalogoAmazon` pone por color primero
+  las propias de cada talla y después las del catálogo; `fotos-producto` igual
+  (`p[0]` antes de `f[0]`). Lo guardado sin `p` se le pide solo la parte de
+  Listings Items (20 SKU por llamada, necesita el Seller ID), sin repetir el
+  catálogo. Un color sin foto propia en NINGUNA talla sigue con la del
+  representativo: hay que subirle fotos en Amazon.
   **CATÁLOGO COMPLETO** (`tienda/` → `/catalogo`; `tienda/catalogo-amazon.ts`
   motor puro con pruebas, `servicios/catalogo-amazon.ts`; dueño, 5-oct-2026:
   «un catálogo de todos los productos que tenemos aunque no estén activos

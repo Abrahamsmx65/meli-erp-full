@@ -35,7 +35,7 @@ export async function calcularFotosProducto(admin: any, accountId: string): Prom
     traerTodo<any>(admin, "amazon_padres", "asin, imagen_url", (q) => q.not("imagen_url", "is", null).order("asin", { ascending: true })).catch(
       () => [] as any[],
     ),
-    leerCacheAppGuardado<{ asins?: Record<string, { f?: string[] }> }>(admin, accountId, CLAVE_FICHAS).catch(() => null),
+    leerCacheAppGuardado<{ asins?: Record<string, { f?: string[]; p?: string[] }> }>(admin, accountId, CLAVE_FICHAS).catch(() => null),
     traerTodo<any>(admin, "tienda_productos", "modelo, imagenes, activo", (q) =>
       q.eq("account_id", accountId).order("modelo", { ascending: true }),
     ).catch(() => [] as any[]),
@@ -50,7 +50,8 @@ export async function calcularFotosProducto(admin: any, accountId: string): Prom
     const p = partirSkuAmazon(String(l.seller_sku ?? ""));
     if (!p || !esModeloDeCalzado(p.modelo)) continue;
     const asin = l.asin ? String(l.asin) : null;
-    const url = (asin ? asins[asin]?.f?.[0] : null) ?? (asin ? padrePorAsin.get(asin) : null);
+    // Primero la foto PROPIA capturada en esa variante; el catálogo público presta la del color representativo.
+    const url = (asin ? asins[asin]?.p?.[0] ?? asins[asin]?.f?.[0] : null) ?? (asin ? padrePorAsin.get(asin) : null);
     if (url) colores.push({ modelo: p.modelo, color: p.color, url, activo: String(l.estado ?? "").toLowerCase() === "active" });
   }
   const respaldo = [...(tienda ?? [])]

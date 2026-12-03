@@ -20,6 +20,7 @@ describe("catálogo completo desde Amazon", () => {
     expect(m.map((x) => x.modelo)).toEqual(["GT128", "GT135"]);
     const beige = m[1].colores.find((c) => c.codigo === "BEIGE")!;
     expect(beige.asins).toEqual(["B2", "B1"]);
+    expect(beige.skus).toEqual(["GT135-BEIGE-25-MX", "GT135-BEIGE-23-MX"]);
     expect(beige.tallas).toEqual(["23", "25"]);
     expect(m[0].colores[0]).toMatchObject({ codigo: "BLK", tallas: ["23"], activo: false });
   });
@@ -45,6 +46,29 @@ describe("catálogo completo desde Amazon", () => {
     const r = armarCatalogoAmazon(m, fichas, new Map());
     expect(r[0].colores.find((c) => c.color === "Negro")?.fotos).toEqual(["negro1.jpg", "negro2.jpg"]);
     expect(r[0].colores.find((c) => c.color === "Beige")?.fotos).toEqual(beige);
+  });
+
+  it("mandan las fotos CAPTURADAS en la publicación de cada talla; el catálogo público solo es respaldo (GT135, 3-dic-2026)", () => {
+    const m = agruparAmazon([
+      { seller_sku: "GT135-BLK-23-MX", asin: "K23", estado: "Inactive", titulo: null },
+      { seller_sku: "GT135-BLK-25-MX", asin: "K25", estado: "Inactive", titulo: null },
+      { seller_sku: "GT135-DK BROWN-24-MX", asin: "D24", estado: "Inactive", titulo: null },
+      { seller_sku: "GT135-BEIGE-26-MX", asin: "G26", estado: "Active", titulo: null },
+    ]);
+    const beige = ["beige1.jpg", "beige2.jpg"];
+    // El catálogo público ya presta el beige a TODAS las tallas del negro; lo propio solo vive en la ficha capturada de la 25.
+    const fichas = new Map([
+      ["G26", { f: beige, c: null, t: null, p: beige }],
+      ["K23", { f: beige, c: null, t: null, p: [] }],
+      ["K25", { f: beige, c: null, t: null, p: ["negro1.jpg", "negro2.jpg"] }],
+      // Café oscuro sin foto propia en ninguna talla: se queda con el respaldo del catálogo.
+      ["D24", { f: beige, c: null, t: null, p: [] }],
+    ]);
+    const r = armarCatalogoAmazon(m, fichas, new Map());
+    const de = (color: string) => r[0].colores.find((c) => c.color === color)?.fotos;
+    expect(de("Negro")).toEqual(["negro1.jpg", "negro2.jpg"]);
+    expect(de("Beige")).toEqual(beige);
+    expect(de("Café oscuro")).toEqual(beige);
   });
 
   it("solo con fotos, categoría del ERP y si no la de Amazon", () => {
