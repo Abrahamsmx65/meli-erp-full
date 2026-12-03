@@ -4028,9 +4028,12 @@ login, la base y el deploy.
   cerradas. Bitácora en `yz_sync_log` con la tarea en `detalle` (las mismas
   tareas que calzado: `relampagos-auto`, `buen-fin-auto`, `buen-fin-aceptar`,
   `ofertas-aporte`); revisión de las de aporte en `yz_cache` `ofertas-meli`
-  con los precios leídos (pestaña «Precios del sheet»). «Confirmar solas»
-  (`yz_cache` `ofertas-meli:config`) nace PRENDIDO; apagado, el cron solo
-  revisa las de aporte.
+  con los precios leídos (pestaña «Precios del sheet»). La casilla
+  (`yz_cache` `ofertas-meli:config`) manda SOLO sobre las de aporte (dueño,
+  2-dic-2026: «sí se acepte automático pero que no acepte las que son con
+  aporte»; hoy APAGADA): relámpago, Buen Fin y todos los días se confirman
+  siempre. Hasta ese día apagaba todo y las fundas estuvieron del 16-nov al
+  2-dic sin confirmar nada.
 - Cron diario en `/api/cron/yapanizcel`; SKUs pendientes en
   `/api/yapanizcel/skus-pendientes` (mismo mecanismo que el de calzado), con
   cron propio CADA 10 MINUTOS porque MELI entrega ~1 user product por segundo y el

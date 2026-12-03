@@ -49,13 +49,13 @@ export default async function OfertasFundas() {
             automatico={config.automatico}
             hayParaAceptar={cumplen.length > 0}
             api="/api/yapanizcel/ofertas"
-            textoAutomatico="Confirmar solas"
+            textoAutomatico="Aceptar solas las de aporte"
             fuente="la pestaña FUNDAS de Números"
           />
         }
       />
       {!config.automatico ? (
-        <Aviso tono="alerta">«Confirmar solas» está apagado: nada se inscribe ni se acepta por atrás.</Aviso>
+        <Aviso tono="info">Las ofertas con aporte no se aceptan solas. Relámpago, Buen Fin y todos los días sí se confirman solas.</Aviso>
       ) : null}
       {!revision ? <Aviso tono="info">Todavía no hay revisión de ofertas con aporte. Dale a «Revisar ahora» o espera la de cada hora.</Aviso> : null}
       {revision?.avisos.map((a, i) => (
