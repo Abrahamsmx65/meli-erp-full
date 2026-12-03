@@ -6,6 +6,7 @@ import type { LineaPedido } from "@/lib/yapanizcel/pedidos";
 import type { PedidoResumen } from "@/lib/yapanizcel/pedidos";
 import { claveCanonica, desglosar } from "@/lib/yapanizcel/sku";
 import { estiloInput } from "./comunes";
+import { ConFoto } from "@/components/ui/foto-modelo";
 import { confirmar as preguntar } from "@/components/ui/confirmar";
 
 function n(x: number): string {
@@ -211,7 +212,7 @@ export function CargarPedido({ sugerencia }: { sugerencia?: { diseno: string; li
                   />
                 </td>
                 <td className="num px-2 py-1 text-xs">
-                  {l.skuMeli === undefined ? <span className="texto-tenue">…</span> : l.skuMeli === null ? <b>sin amarre</b> : l.skuMeli}
+                  {l.skuMeli === undefined ? <span className="texto-tenue">…</span> : l.skuMeli === null ? <b>sin amarre</b> : <ConFoto sku={l.skuMeli}>{l.skuMeli}</ConFoto>}
                 </td>
                 <td className="px-2 py-1">{l.diseno}</td>
                 <td className="px-2 py-1">{l.modelo}</td>

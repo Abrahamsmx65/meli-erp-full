@@ -5,6 +5,7 @@ import type { DisenoCompra, VarianteCompra } from "@/lib/yapanizcel/compras";
 import { CargarPedido } from "./pedidos";
 import { Ficha } from "@/components/tiles";
 import { estiloInput } from "./comunes";
+import { ConFoto } from "@/components/ui/foto-modelo";
 
 export interface FilaDiseno {
   diseno: string;
@@ -295,9 +296,11 @@ export function PedidosChina({
                   <input type="checkbox" checked={seleccion.has(d.diseno)} onChange={() => alternar(d.diseno)} aria-label={`Elegir ${d.diseno}`} />
                 </td>
                 <td className="num px-3 py-1.5 font-semibold">
-                  <button onClick={() => abrir(d.diseno)} className="enlace">
-                    {d.diseno}
-                  </button>
+                  <ConFoto modelo={d.diseno}>
+                    <button onClick={() => abrir(d.diseno)} className="enlace">
+                      {d.diseno}
+                    </button>
+                  </ConFoto>
                 </td>
                 <td className="num px-3 py-1.5 text-right">{d.variantes}</td>
                 <td className="num px-3 py-1.5 text-right texto-tenue">{d.descontinuadas || ""}</td>
@@ -394,12 +397,14 @@ export function PedidosChina({
                   {detalle.variantes.map((v) => (
                     <tr key={v.skuMeli} className="border-t" style={{ borderColor: "var(--grid)" }}>
                       <td className="num px-3 py-1.5 font-medium" title={v.titulo ?? ""}>
-                        {v.skuMeli}
-                        {v.gemelas?.length ? (
-                          <span className="block text-[11px] font-normal texto-tenue" title="Publicación gemela: sus números van sumados aquí">
-                            incluye {v.gemelas.join(", ")}
-                          </span>
-                        ) : null}
+                        <ConFoto sku={v.skuMeli}>
+                          {v.skuMeli}
+                          {v.gemelas?.length ? (
+                            <span className="block text-[11px] font-normal texto-tenue" title="Publicación gemela: sus números van sumados aquí">
+                              incluye {v.gemelas.join(", ")}
+                            </span>
+                          ) : null}
+                        </ConFoto>
                       </td>
                       <td className="px-3 py-1.5">{v.modelo}</td>
                       <td className="px-3 py-1.5">{v.color}</td>

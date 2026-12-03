@@ -5,6 +5,7 @@ import { leerConfigOfertasFundas, leerOfertasFundas } from "@/lib/servicios/fund
 import type { DecisionOferta } from "@/lib/precios/ofertas-aporte";
 import { Aviso, Cifras, Encabezado, Pagina, Seccion, SinCuenta, Tabla } from "@/components/ui/pagina";
 import { Pestanas } from "@/components/ui/pestanas";
+import { ConFoto } from "@/components/ui/foto-modelo";
 import { Ficha } from "@/components/tiles";
 import { ControlesOfertas } from "@/components/ofertas-meli";
 import { API_FUNDAS, ConfirmarBuenFin, ConfirmarRelampagos } from "@/components/confirmar-relampagos";
@@ -122,7 +123,9 @@ export default async function OfertasFundas() {
                     <tbody>
                       {precios.map((p) => (
                         <tr key={p.diseno}>
-                          <td className="cifra">{p.diseno}</td>
+                          <td className="cifra">
+                            <ConFoto modelo={p.diseno}>{p.diseno}</ConFoto>
+                          </td>
                           <td>{p.bloque}</td>
                           <td className="num cifra">{din(p.pvMeli)}</td>
                           <td className="num cifra">
