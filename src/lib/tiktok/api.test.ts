@@ -181,6 +181,19 @@ describe("normalizarPedido: lo que hace falta para enviar desde el ERP", () => {
     expect(p.plazos.recoleccion).toBe("2026-12-04T16:00:00.000Z");
     expect(normalizarPedido({ id: "2", status: "AWAITING_SHIPMENT", line_items: [] }).venceConfirmarEn).toBeNull();
   });
+
+  it("lee de qué LIVE salió cada renglón (room_id); sin el campo, de ninguno", async () => {
+    const { normalizarPedido } = await import("./api");
+    const p = normalizarPedido({
+      id: "3",
+      status: "COMPLETED",
+      line_items: [
+        { id: "a", sku_id: "s1", seller_sku: "GT148-BLK-24-MX", sale_price: "199", display_status: "COMPLETED", room_id: "7715078014215932724" },
+        { id: "b", sku_id: "s2", seller_sku: "GT114-BLK-24-MX", sale_price: "150", display_status: "COMPLETED" },
+      ],
+    });
+    expect(p.renglones.map((r) => r.roomId)).toEqual(["7715078014215932724", ""]);
+  });
 });
 
 describe("enviarPaquete", () => {
