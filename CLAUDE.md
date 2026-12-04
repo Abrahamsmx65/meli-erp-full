@@ -2077,7 +2077,8 @@ guárdala numerada.
   y ninguno traía ""), así que sin campo = "" y se guarda como leído; si se
   tratara como «sin leer», el fondo releería los mismos pedidos para siempre.
   El sync completo relee por id los pedidos desde
-  `ROOM_ID_DESDE` (22-oct-2026) que aún no lo tienen, 1,500 por corrida, los
+  `ROOM_ID_DESDE` (22-oct-2026) que aún no lo tienen, 1,000 por corrida (el
+  tope de PostgREST para un RPC `setof`; ~39 mil pedidos, unas 10 horas), los
   más nuevos primero, SIN volver a procesar el pedido (`releerRoomIdDeLives`
   solo escribe `room_id`; RPC `tiktok_pedidos_sin_room_id`). En Comisión de
   hosts un tramo de un LIVE propio de esa fecha en adelante cuenta los pedidos

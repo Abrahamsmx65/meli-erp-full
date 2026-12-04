@@ -438,8 +438,13 @@ const RELEER_SIN_PLAZO_POR_CORRIDA = 1000;
  * se relee: TikTok no lo tiene para esos pedidos.
  */
 export const ROOM_ID_DESDE = "2026-10-22";
-/** Pedidos por corrida a los que se les lee el `room_id` (50 por llamada a TikTok). */
-const RELEER_SIN_ROOM_POR_CORRIDA = 1500;
+/**
+ * Pedidos por corrida a los que se les lee el `room_id` (50 por llamada a
+ * TikTok, ~20 s). PostgREST entrega a lo más 1,000 renglones de un RPC
+ * `setof` pida lo que pida: la primera corrida (4-dic-2026) pidió 1,500 y
+ * leyó 1,000.
+ */
+const RELEER_SIN_ROOM_POR_CORRIDA = 1000;
 
 /**
  * Lee el LIVE (`room_id`) de los renglones que aún no lo tienen: los pedidos
