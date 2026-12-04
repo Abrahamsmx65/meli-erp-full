@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { fotoAmazon, srcSetAmazon, tituloCorto } from "@/lib/catalogo-vista";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { fotoAmazon, nombreProducto, srcSetAmazon } from "@/lib/catalogo-vista";
 import { POCAS_PIEZAS, pesos, type ProductoVista } from "@/lib/tienda";
 import { useCarrito } from "./carrito";
 import { Estrellas } from "./estrellas";
@@ -16,40 +16,69 @@ interface Props {
   garantia: string | null;
   envioGratis: boolean;
   tallaInicial: string | null;
+  /** puntos clave de la ficha y la descripción sin repetirlos */
+  puntos: string[];
+  descripcion: string[];
 }
 
-/** «23» → «23 cm»: la talla mexicana es el largo del pie. */
-const cm = (talla: string) => (/^\d+(\.\d+)?$/.test(talla) ? `${talla} cm` : null);
+/** El número de la talla («23 MX» → «23»): la talla mexicana es el largo del pie en cm. */
+const numeroTalla = (talla: string) => /^\s*(\d+(?:[.,]\d+)?)\s*(mx)?\s*$/i.exec(talla)?.[1] ?? null;
+const cm = (talla: string) => {
+  const n = numeroTalla(talla);
+  return n ? `${n} cm` : null;
+};
+/** «Forro cálido: Los botines…» → la parte antes de los dos puntos va en negritas. */
+function Punto({ texto }: { texto: string }) {
+  const m = /^([^:]{3,60}):\s*(.+)$/s.exec(texto);
+  return m ? (
+    <>
+      <strong>{m[1]}.</strong> {m[2]}
+    </>
+  ) : (
+    <>{texto}</>
+  );
+}
 
-export function Ficha({ producto, tipo, familia, video, calificacion, garantia, envioGratis, tallaInicial }: Props) {
+/**
+ * La ficha: a la izquierda TODAS las fotos del color en rejilla (en el
+ * celular, deslizables), a la derecha lo que se decide —color, talla en la
+ * regla, agregar— fijo mientras se baja, y los detalles en acordeones.
+ */
+export function Ficha({ producto, tipo, familia, video, calificacion, garantia, envioGratis, tallaInicial, puntos, descripcion }: Props) {
   const { agregar } = useCarrito();
-  const titulo = tituloCorto(producto.titulo);
-  // El primer color que tenga la talla que trae la liga (?talla=25), si no el primero con existencia.
+  const nombre = nombreProducto(producto.titulo);
+  // El primer color que tenga la talla de la liga (?talla=25), si no el primero con existencia.
   const colorInicial = Math.max(
     0,
-    tallaInicial ? producto.colores.findIndex((c) => c.tallas.some((t) => t.talla === tallaInicial && t.disponible > 0)) : 0,
+    tallaInicial
+      ? producto.colores.findIndex((c) => c.tallas.some((t) => t.talla === tallaInicial && t.disponible > 0))
+      : producto.colores.findIndex((c) => c.disponible > 0),
   );
   const [colorIdx, setColorIdx] = useState(colorInicial);
   const color = producto.colores[colorIdx];
-  const [skuId, setSkuId] = useState<string | null>(
-    () => color?.tallas.find((t) => t.talla === tallaInicial && t.disponible > 0)?.skuId ?? null,
-  );
-  const [cantidad, setCantidad] = useState(1);
+  const [skuId, setSkuId] = useState<string | null>(() => color?.tallas.find((t) => t.talla === tallaInicial && t.disponible > 0)?.skuId ?? null);
   const [agregado, setAgregado] = useState(false);
   const [faltaTalla, setFaltaTalla] = useState(false);
 
-  const fotos = useMemo(() => (color?.fotos.length ? color.fotos : producto.imagenes), [producto.imagenes, color]);
-  // La galería: las fotos del color y, al final, el video (si hay).
-  const medios = useMemo(() => [...fotos.map((f) => ({ tipo: "foto" as const, src: f })), ...(video ? [{ tipo: "video" as const, src: video.url }] : [])], [fotos, video]);
-  const [medioIdx, setMedioIdx] = useState(0);
-  const medio = medios[Math.min(medioIdx, medios.length - 1)];
-
+  const fotos = useMemo(() => (color?.fotos.length ? color.fotos : producto.imagenes).slice(0, 8), [producto.imagenes, color]);
   const talla = color?.tallas.find((t) => t.skuId === skuId) ?? null;
   const precios = color?.tallas.filter((t) => t.disponible > 0).map((t) => t.precio) ?? [];
   const precio = talla?.precio ?? (precios.length ? Math.min(...precios) : (producto.precioDesde ?? 0));
   const lista = talla?.precioLista ?? producto.precioListaDesde ?? null;
-  const tope = Math.min(10, talla?.disponible ?? 0);
+  const descuento = lista && lista > precio ? Math.round((1 - precio / lista) * 100) : 0;
   const sinExistencia = (color?.disponible ?? 0) <= 0;
+
+  // Celular: qué foto se ve en la galería deslizable (los puntitos de abajo).
+  const galeria = useRef<HTMLDivElement>(null);
+  const [vista, setVista] = useState(0);
+  useEffect(() => {
+    const el = galeria.current;
+    if (!el) return;
+    const alMover = () => setVista(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)));
+    el.addEventListener("scroll", alMover, { passive: true });
+    return () => el.removeEventListener("scroll", alMover);
+  }, []);
+  const piezas = fotos.length + (video ? 1 : 0);
 
   function elegirColor(i: number) {
     const nuevo = producto.colores[i];
@@ -57,84 +86,83 @@ export function Ficha({ producto, tipo, familia, video, calificacion, garantia, 
     // Se queda la misma talla si el color nuevo la tiene.
     const misma = talla ? nuevo.tallas.find((t) => t.talla === talla.talla && t.disponible > 0) : null;
     setSkuId(misma?.skuId ?? null);
-    setMedioIdx(0);
     setAgregado(false);
+    galeria.current?.scrollTo({ left: 0 });
   }
 
   return (
     <div className="ficha">
-      <div className="galeria">
-        <div className="galeria-principal">
-          {medio?.tipo === "video" ? (
-            <video src={medio.src} poster={video?.poster ?? undefined} controls autoPlay muted loop playsInline aria-label={`Video de ${titulo}`} />
-          ) : medio ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              key={medio.src}
-              src={fotoAmazon(medio.src, 1000)}
-              srcSet={srcSetAmazon(medio.src, [600, 1000, 1500])}
-              sizes="(min-width: 900px) 55vw, 100vw"
-              alt={`${titulo}${color ? `, color ${color.color}` : ""}`}
-              fetchPriority="high"
-            />
-          ) : null}
+      <div>
+        <div className="galeria" ref={galeria} aria-label={`Fotos de ${nombre}`}>
+          {fotos.map((f, i) => (
+            <div key={f} className="galeria-item">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={fotoAmazon(f, i === 0 ? 1200 : 800)}
+                srcSet={srcSetAmazon(f, [600, 900, 1300])}
+                sizes={i === 0 ? "(min-width: 900px) 58vw, 100vw" : "(min-width: 900px) 29vw, 100vw"}
+                alt={`${nombre}${color ? `, color ${color.color}` : ""}${i ? `, foto ${i + 1}` : ""}`}
+                loading={i < 2 ? "eager" : "lazy"}
+                fetchPriority={i === 0 ? "high" : undefined}
+              />
+            </div>
+          ))}
+          {video && (
+            <div className="galeria-item">
+              <video src={video.url} poster={video.poster ?? undefined} muted loop playsInline autoPlay preload="metadata" aria-label={`Video de ${nombre}`} />
+            </div>
+          )}
         </div>
-        {medios.length > 1 && (
-          <div className="miniaturas" role="group" aria-label="Fotos y video">
-            {medios.map((m, i) => (
-              <button
-                key={m.src}
-                aria-pressed={i === medioIdx}
-                onClick={() => setMedioIdx(i)}
-                aria-label={m.tipo === "video" ? "Ver el video" : `Foto ${i + 1}`}
-                className={m.tipo === "video" ? "miniatura-video" : undefined}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={m.tipo === "video" ? fotoAmazon(video?.poster ?? fotos[0] ?? "", 150) : fotoAmazon(m.src, 150)} alt="" loading="lazy" />
-              </button>
+        {piezas > 1 && (
+          <div className="galeria-puntos" aria-hidden="true">
+            {Array.from({ length: piezas }, (_, i) => (
+              <span key={i} data-activo={i === vista ? "si" : undefined} />
             ))}
           </div>
         )}
       </div>
 
       <div className="ficha-info">
-        <div>
-          <span className="ficha-tipo">
-            {familia ? <Link href={`/tienda?familia=${familia.slug}`}>{tipo ?? familia.nombre}</Link> : tipo}
-          </span>
-          <h1 className="ficha-titulo" data-largo={titulo.length > 60 ? "si" : undefined}>
-            {titulo}
-          </h1>
+        <div className="ficha-cabeza">
+          <span className="ceja">{familia ? <Link href={`/tienda?familia=${familia.slug}`}>{tipo ?? familia.nombre}</Link> : tipo}</span>
+          <h1 className="ficha-titulo">{nombre}</h1>
           {calificacion && (
             <a href="#resenas" className="ficha-resenas">
               <Estrellas valor={calificacion.promedio} total={calificacion.total} />
             </a>
           )}
-        </div>
-
-        <div className="ficha-precio">
-          {pesos(precio)}
-          {lista && lista > precio && <s>{pesos(lista)}</s>}
-          {envioGratis && <small>Envío gratis</small>}
+          <div className="ficha-precio">
+            {pesos(precio)}
+            {descuento >= 5 && lista && (
+              <>
+                <s>{pesos(lista)}</s>
+                <span className="sello sello-rebaja">−{descuento}%</span>
+              </>
+            )}
+          </div>
         </div>
 
         {producto.colores.length > 0 && (
           <div>
             <div className="grupo-titulo">
-              Color <span>{color?.color}{sinExistencia ? " · agotado" : ""}</span>
+              Color{" "}
+              <span>
+                {color?.color}
+                {sinExistencia ? " · agotado" : ""}
+              </span>
             </div>
             <div className="colores" role="group" aria-label="Color">
               {producto.colores.map((c, i) => (
                 <button
                   key={c.color}
-                  className={`color ${c.disponible <= 0 ? "color-agotado" : ""} ${c.imagen ? "" : "color-sin-foto"}`}
+                  className={`color ${c.disponible <= 0 ? "color-agotado" : ""}`}
                   aria-pressed={i === colorIdx}
                   aria-label={`${c.color}${c.disponible <= 0 ? ", agotado" : ""}`}
                   title={c.color}
                   onClick={() => elegirColor(i)}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {c.imagen ? <img src={fotoAmazon(c.imagen, 150)} alt="" /> : c.color}
+                  {c.imagen || c.fotos[0] ? <img src={fotoAmazon(c.imagen ?? c.fotos[0], 150)} alt="" /> : c.color}
                 </button>
               ))}
             </div>
@@ -143,105 +171,111 @@ export function Ficha({ producto, tipo, familia, video, calificacion, garantia, 
 
         <div>
           <div className="grupo-titulo">
-            Talla (MX) <span>{talla ? `${talla.talla}${cm(talla.talla) ? ` · ${cm(talla.talla)}` : ""}` : "La talla es el largo de tu pie"}</span>
+            Talla <span>{talla ? (cm(talla.talla) ?? talla.talla) : "Tu talla es el largo de tu pie en cm"}</span>
           </div>
-          <div className="tallas" role="group" aria-label="Talla">
+          <div className="regla regla-tallas" role="group" aria-label="Talla">
             {color?.tallas.map((t) => {
               const sin = t.disponible <= 0;
               const pocas = !sin && t.disponible <= POCAS_PIEZAS;
               return (
                 <button
                   key={t.skuId}
-                  className="talla"
                   disabled={sin}
                   aria-pressed={t.skuId === skuId}
                   aria-label={`Talla ${t.talla}${sin ? ", agotada" : pocas ? `, quedan ${t.disponible}` : ""}`}
                   onClick={() => {
                     setSkuId(t.skuId);
-                    setCantidad(1);
                     setAgregado(false);
                     setFaltaTalla(false);
                   }}
                 >
-                  <span>
-                    <strong>{t.talla}</strong>
-                    <br />
-                    <small className={pocas ? "pocas" : undefined}>{sin ? "agotada" : pocas ? `quedan ${t.disponible}` : (cm(t.talla) ?? "")}</small>
-                  </span>
+                  <strong>{numeroTalla(t.talla) ?? t.talla}</strong>
+                  <small className={pocas ? "pocas" : undefined}>{sin ? "agotada" : pocas ? `quedan ${t.disponible}` : (cm(t.talla) ?? "")}</small>
                 </button>
               );
             })}
           </div>
           {faltaTalla && (
-            <p className="nota nota-error" role="alert" style={{ marginTop: 10 }}>
+            <p className="nota nota-error" role="alert" style={{ marginTop: 12 }}>
               Elige tu talla para agregarlo al carrito.
             </p>
           )}
         </div>
 
         <div className="comprar">
-          <div className="cantidad" aria-label="Cantidad">
-            <button onClick={() => setCantidad(Math.max(1, cantidad - 1))} aria-label="Uno menos" disabled={!talla || cantidad <= 1}>
-              −
-            </button>
-            <span aria-live="polite">{cantidad}</span>
-            <button onClick={() => setCantidad(Math.min(tope, cantidad + 1))} aria-label="Uno más" disabled={!talla || cantidad >= tope}>
-              +
-            </button>
-          </div>
           <button
             className="boton boton-comprar"
             disabled={sinExistencia}
             onClick={() => {
               if (!talla) return setFaltaTalla(true);
-              agregar(talla.skuId, cantidad);
+              agregar(talla.skuId, 1);
               setAgregado(true);
             }}
           >
-            {sinExistencia ? "Agotado en este color" : "Agregar al carrito"}
+            {sinExistencia ? "Agotado en este color" : talla ? `Agregar al carrito · ${pesos(talla.precio)}` : "Agregar al carrito"}
           </button>
+          {agregado ? (
+            <p className="nota nota-bien" role="status">
+              Listo, está en tu carrito. <Link href="/carrito">Ir a pagar</Link>
+            </p>
+          ) : (
+            <p className="comprar-nota">
+              <span>{envioGratis ? "Envío gratis a todo México" : "Envío a todo México"}</span>
+              <span aria-hidden="true">·</span>
+              <span>Meses sin intereses</span>
+            </p>
+          )}
         </div>
 
-        {agregado && (
-          <p className="nota nota-bien" role="status">
-            Listo, está en tu carrito. <Link href="/carrito">Ir a pagar</Link>
-          </p>
-        )}
-
-        <div className="garantias">
-          <div>
-            <Icono d="M3 7h11v8H3zM14 10h4l3 3v2h-7zM6.5 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM17.5 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
-            <span>
-              <strong>{envioGratis ? "Envío gratis a todo México" : "Envío a todo México"}</strong>
-              Sale de nuestra bodega; sigues tu guía desde «Mi cuenta».
-            </span>
-          </div>
-          <div>
-            <Icono d="M3 6h18v12H3zM3 10h18M7 15h4" />
-            <span>
-              <strong>Paga como quieras</strong>
-              Tarjeta, meses sin intereses, OXXO o SPEI con Mercado Pago.
-            </span>
-          </div>
-          {garantia && (
-            <div>
-              <Icono d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3Z" />
-              <span>
-                <strong>Garantía de {garantia}</strong>
-                Si algo sale mal con tu par, te ayudamos.
-              </span>
+        <div className="acordeon">
+          {puntos.length > 0 && (
+            <details open>
+              <summary>Lo que tiene</summary>
+              <div className="acordeon-cuerpo">
+                <ul>
+                  {puntos.map((b, i) => (
+                    <li key={i}>
+                      <Punto texto={b} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </details>
+          )}
+          {descripcion.length > 0 && (
+            <details>
+              <summary>Descripción</summary>
+              <div className="acordeon-cuerpo">
+                {descripcion.map((l, i) => (
+                  <p key={i}>{l}</p>
+                ))}
+              </div>
+            </details>
+          )}
+          <details>
+            <summary>Envío y pagos</summary>
+            <div className="acordeon-cuerpo">
+              <p>{envioGratis ? "El envío es gratis a todo México, sin mínimo de compra." : "Enviamos a todo México."} Sale de nuestra bodega y sigues tu guía desde «Mi cuenta».</p>
+              <p>Pagas con tarjeta de crédito o débito, meses sin intereses, OXXO o transferencia SPEI con Mercado Pago.</p>
             </div>
+          </details>
+          <details>
+            <summary>Cómo elegir tu talla</summary>
+            <div className="acordeon-cuerpo">
+              <p>La talla mexicana es el largo de tu pie en centímetros. Párate sobre una hoja, marca el talón y la punta del dedo más largo y mide: si te da 25 cm, eres talla 25.</p>
+              <p>Si quedas entre dos tallas, elige la más grande.</p>
+            </div>
+          </details>
+          {garantia && (
+            <details>
+              <summary>Garantía</summary>
+              <div className="acordeon-cuerpo">
+                <p>Garantía de {garantia}. Si algo sale mal con tu par, escríbenos desde tu pedido y te ayudamos.</p>
+              </div>
+            </details>
           )}
         </div>
       </div>
     </div>
-  );
-}
-
-function Icono({ d }: { d: string }) {
-  return (
-    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-      <path d={d} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-    </svg>
   );
 }

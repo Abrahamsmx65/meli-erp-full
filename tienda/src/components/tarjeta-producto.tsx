@@ -1,11 +1,14 @@
 import Link from "next/link";
-import { tituloCorto } from "@/lib/catalogo-vista";
+import { fotoAmazon, nombreProducto, srcSetAmazon } from "@/lib/catalogo-vista";
 import { fotosDeTarjeta, nombreCategoria } from "@/lib/familias";
-import { fotoAmazon, srcSetAmazon } from "@/lib/catalogo-vista";
 import { pesos, type ProductoVista } from "@/lib/tienda";
 import { Estrellas } from "./estrellas";
 
-/** Una tarjeta de producto: foto (la segunda al pasar el mouse), nombre, colores y precio. Sin números de modelo. */
+/**
+ * Una tarjeta de producto: la foto sobre el panel de piedra (la segunda al
+ * pasar el mouse), el NOMBRE corto, el tipo, el precio y los colores. Sin
+ * números de modelo.
+ */
 export function TarjetaProducto({
   p,
   prioridad = false,
@@ -22,6 +25,8 @@ export function TarjetaProducto({
   const vivos = p.colores.filter((c) => c.disponible > 0);
   const muestra = (vivos.length ? vivos : p.colores).slice(0, 5);
   const descuento = p.precioListaDesde && p.precioDesde ? Math.round((1 - p.precioDesde / p.precioListaDesde) * 100) : 0;
+  const nombre = nombreProducto(p.titulo);
+  const colores = p.colores.length;
   return (
     <Link href={`/p/${p.product_id}${talla ? `?talla=${encodeURIComponent(talla)}` : ""}`} className={`producto ${agotado ? "producto-agotado" : ""}`}>
       <div className="producto-foto">
@@ -30,8 +35,8 @@ export function TarjetaProducto({
           <img
             src={fotoAmazon(principal, 700)}
             srcSet={srcSetAmazon(principal)}
-            sizes="(min-width: 1100px) 25vw, (min-width: 700px) 33vw, 50vw"
-            alt={tituloCorto(p.titulo)}
+            sizes="(min-width: 1100px) 25vw, (min-width: 760px) 33vw, 50vw"
+            alt={nombre}
             loading={prioridad ? "eager" : "lazy"}
             fetchPriority={prioridad ? "high" : undefined}
           />
@@ -43,24 +48,29 @@ export function TarjetaProducto({
         {agotado ? <span className="sello">Agotado</span> : descuento >= 5 ? <span className="sello sello-rebaja">−{descuento}%</span> : null}
       </div>
       <div className="producto-cuerpo">
-        <span className="producto-tipo">{nombreCategoria(p.categoria) ?? "Calzado"}</span>
-        <span className="producto-nombre">{tituloCorto(p.titulo)}</span>
+        <span className="producto-nombre">{nombre}</span>
+        <span className="producto-tipo">
+          {nombreCategoria(p.categoria) ?? "Calzado"}
+          {colores > 1 ? ` · ${colores} colores` : ""}
+        </span>
         {calificacion?.promedio && calificacion.total > 0 ? <Estrellas valor={calificacion.promedio} total={calificacion.total} chico /> : null}
         <span className="producto-precio">
           {p.precioDesde != null ? pesos(p.precioDesde) : ""}
-          {p.precioListaDesde ? <s>{pesos(p.precioListaDesde)}</s> : null}
+          {p.precioListaDesde && p.precioDesde && p.precioListaDesde > p.precioDesde ? <s>{pesos(p.precioListaDesde)}</s> : null}
         </span>
-        <span className="producto-colores" aria-label={`${p.colores.length} ${p.colores.length === 1 ? "color" : "colores"}`}>
-          {muestra.map((c) =>
-            c.imagen ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={c.color} src={fotoAmazon(c.imagen, 100)} alt="" title={c.color} loading="lazy" />
-            ) : (
-              <span key={c.color} className="punto" title={c.color} />
-            ),
-          )}
-          {p.colores.length > muestra.length && <span className="mas">+{p.colores.length - muestra.length}</span>}
-        </span>
+        {colores > 1 && (
+          <span className="producto-colores" aria-hidden="true">
+            {muestra.map((c) =>
+              c.imagen ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={c.color} src={fotoAmazon(c.imagen, 100)} alt="" title={c.color} loading="lazy" />
+              ) : (
+                <span key={c.color} className="punto" title={c.color} />
+              ),
+            )}
+            {colores > muestra.length && <span className="mas">+{colores - muestra.length}</span>}
+          </span>
+        )}
       </div>
     </Link>
   );

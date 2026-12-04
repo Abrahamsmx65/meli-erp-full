@@ -2,14 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { listarProductos, resenasPorModelo, unProducto, videosPorModelo, type ResenasModelo, type VideoProducto } from "@/lib/catalogo";
-import { fotoAmazon, tituloCorto } from "@/lib/catalogo-vista";
+import { fotoAmazon, nombreProducto } from "@/lib/catalogo-vista";
 import { config } from "@/lib/config";
 import { descripcionSinRepetir, familiaDe, filtrarProductos, garantiaDe, nombreCategoria } from "@/lib/familias";
-import { ContenidoAplus } from "@/components/aplus";
 import { Estrellas } from "@/components/estrellas";
 import { Ficha } from "@/components/ficha";
 import { TarjetaProducto } from "@/components/tarjeta-producto";
-import { VideoProducto as Video } from "@/components/video-producto";
 
 // La existencia se lee en cada visita: es la misma que TikTok y cambia al minuto.
 export const dynamic = "force-dynamic";
@@ -18,7 +16,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const p = await unProducto(id).catch(() => null);
   if (!p) return { title: "Producto" };
-  const titulo = tituloCorto(p.titulo);
+  const titulo = `${nombreProducto(p.titulo)} GETAC`;
   const foto = p.colores[0]?.fotos[0] ?? p.imagenes[0];
   const descripcion = `${titulo}. ${(p.bullets?.[0] ?? p.descripcion ?? "").slice(0, 120)} Envío gratis a todo México.`.replace(/\s+/g, " ");
   return {
@@ -43,7 +41,7 @@ export default async function Producto({ params, searchParams }: { params: Promi
   const calificacion = r?.promedio && r.total > 0 ? { promedio: r.promedio, total: r.total } : null;
   const familia = familiaDe(p.categoria);
   const tipo = nombreCategoria(p.categoria);
-  const titulo = tituloCorto(p.titulo);
+  const titulo = nombreProducto(p.titulo);
   const texto = descripcionSinRepetir(p.descripcion, p.bullets);
   const parecidos = filtrarProductos(
     todos.filter((x) => x.product_id !== p.product_id && x.disponible > 0),
@@ -64,7 +62,7 @@ export default async function Producto({ params, searchParams }: { params: Promi
   const ld = {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: titulo,
+    name: `${titulo} GETAC`,
     brand: { "@type": "Brand", name: "GETAC" },
     image: (p.colores[0]?.fotos ?? p.imagenes).slice(0, 5),
     description: (p.bullets ?? []).join(" ") || p.descripcion || titulo,
@@ -122,41 +120,13 @@ export default async function Producto({ params, searchParams }: { params: Promi
           garantia={garantiaDe(p.descripcion)}
           envioGratis={envioGratis}
           tallaInicial={talla ?? null}
+          puntos={p.bullets ?? []}
+          descripcion={texto}
         />
       </div>
 
-      {(video || (p.bullets && p.bullets.length > 0) || texto.length > 0) && (
-        <section className="seccion seccion-piedra" aria-labelledby="t-detalles">
-          <div className="marco en-accion" style={video ? undefined : { gridTemplateColumns: "1fr" }}>
-            {video && <Video src={video.url} poster={video.poster ?? p.colores[0]?.fotos[0] ?? null} titulo={titulo} />}
-            <div className="entra">
-              <h2 id="t-detalles">{video ? "Míralo puesto" : "Lo que tiene"}</h2>
-              {p.bullets && p.bullets.length > 0 && (
-                <ul className="puntos">
-                  {p.bullets.map((b, i) => (
-                    <li key={i}>{b}</li>
-                  ))}
-                </ul>
-              )}
-              {texto.length > 0 && (
-                <details className="detalles" style={{ marginTop: 20 }}>
-                  <summary>Descripción completa</summary>
-                  <div className="descripcion">
-                    {texto.map((l, i) => (
-                      <p key={i}>{l}</p>
-                    ))}
-                  </div>
-                </details>
-              )}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {p.aplus && p.aplus.length > 0 && <ContenidoAplus imagenes={p.aplus} />}
-
       {r && r.total > 0 && r.promedio && (
-        <section id="resenas" className="seccion seccion-piedra" aria-labelledby="t-resenas">
+        <section id="resenas" className="seccion" aria-labelledby="t-resenas" style={{ borderTop: "1px solid var(--linea-fina)" }}>
           <div className="marco resenas">
             <div className="resenas-resumen">
               <h2 id="t-resenas">Lo que dicen quienes ya los tienen</h2>
@@ -177,8 +147,8 @@ export default async function Producto({ params, searchParams }: { params: Promi
             </div>
             {r.resenas.length > 0 && (
               <div className="resenas-lista">
-                {r.resenas.map((x, i) => (
-                  <article key={x.id} className="resena entra" style={{ ["--i" as string]: i % 3 }}>
+                {r.resenas.map((x) => (
+                  <article key={x.id} className="resena">
                     <Estrellas valor={x.estrellas} chico />
                     {x.titulo && <strong>{x.titulo}</strong>}
                     <p>{x.texto}</p>
@@ -192,11 +162,11 @@ export default async function Producto({ params, searchParams }: { params: Promi
       )}
 
       {parecidos.length > 0 && (
-        <section className="marco seccion" aria-labelledby="t-parecidos">
+        <section className="marco" aria-labelledby="t-parecidos" style={{ paddingBottom: "clamp(56px, 7vw, 112px)" }}>
           <div className="seccion-cabeza">
             <h2 id="t-parecidos">También te puede gustar</h2>
             {familia && (
-              <Link href={`/tienda?familia=${familia.slug}`} className="ver-todo">
+              <Link href={`/tienda?familia=${familia.slug}`} className="liga-flecha">
                 Ver {familia.nombre.toLowerCase()} <span aria-hidden="true">→</span>
               </Link>
             )}

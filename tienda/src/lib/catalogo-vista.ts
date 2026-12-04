@@ -60,3 +60,42 @@ export function srcSetAmazon(url: string, lados: number[] = [400, 700, 1000]): s
   if (fotoAmazon(url, lados[0]) === url) return undefined;
   return lados.map((l) => `${fotoAmazon(url, l)} ${l}w`).join(", ");
 }
+
+/** Palabras que en un título de Amazon ya no son el NOMBRE del zapato, sino su descripción. */
+const CORTE_NOMBRE =
+  /^(para|suela|antidesl\w*|antiderr\w*|c[oó]mod\w*|casual\w*|broche|correa\w*|hebilla\w*|forro|interior\w*|exterior\w*|punta|ligera?s?|suaves?|calientit\w*|impermeable\w*|soporte|ideal\w*|ajustable\w*|resistente\w*|alta|y|e)$/i;
+const GENERO = /(\b(para|de)\s+)?(mujer(es)?|hombre(s)?|unisex|dama(s)?|caballero(s)?|niñ[oa]s?)\b/gi;
+const CONECTORES_FINALES = /^(de|del|con|y|e|tipo|para|en|a|la|el|los|las)$/i;
+
+/**
+ * El NOMBRE del producto para la tienda: lo que el zapato ES, sin la
+ * descripción de Amazon (dueño, 3-dic-2026: la ficha y la portada se veían
+ * mal con los títulos larguísimos). «GETAC Zuecos con Plantilla de Corcho
+ * Suela Antiderrapante…» → «Zuecos con plantilla de corcho»; «Getac Botas
+ * Mujer de Invierno Para exteriores…» → «Botas de invierno». Sin el género,
+ * hasta la primera coma o la primera palabra que ya describe, a lo más cinco
+ * palabras. El título completo se sigue enseñando en los detalles.
+ */
+export function nombreProducto(titulo: string): string {
+  const base = tituloCorto(titulo)
+    .replace(/^[-–·:\s]+/, "")
+    .split(/[,.;(]/)[0]
+    .replace(/([a-záéíóúñ])(Unisex|Mujer|Hombre)/g, "$1 $2")
+    .replace(GENERO, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const nombre: string[] = [];
+  for (const p of base.split(" ").filter(Boolean)) {
+    if (nombre.length >= 2 && CORTE_NOMBRE.test(p)) break;
+    if (nombre.length === 0 && /^(y|e)$/i.test(p)) continue;
+    nombre.push(p);
+    if (nombre.length >= 5) break;
+  }
+  while (nombre.length > 1 && CONECTORES_FINALES.test(nombre[nombre.length - 1])) nombre.pop();
+  const suave = nombre
+    .join(" ")
+    .toLocaleLowerCase("es-MX")
+    .replace(/\b(eva|tpe|ugg|pvc)\b/g, (w) => w.toUpperCase());
+  const final = suave.charAt(0).toLocaleUpperCase("es-MX") + suave.slice(1);
+  return final || tituloCorto(titulo);
+}

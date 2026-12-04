@@ -8,6 +8,9 @@ import { FiltroSelect } from "@/components/filtro-select";
 
 export const dynamic = "force-dynamic";
 
+/** La foto de cada familia en su encabezado (sin texto encima). */
+const ESCENA: Record<string, string> = { pantuflas: "/marca/r-hogar", botas: "/marca/r-calle", sandalias: "/marca/escena-alberca" };
+
 type Busqueda = { familia?: string; tipo?: string; talla?: string; orden?: string };
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Busqueda> }): Promise<Metadata> {
@@ -46,11 +49,11 @@ export default async function Tienda({ searchParams }: { searchParams: Promise<B
     <>
       {familia ? (
         <section className="catalogo-cabeza">
-          <FotoMarca base={familia.escena} alt="" prioridad />
-          <div className="marco">
+          <div className="catalogo-cabeza-texto">
             <h1>{familia.nombre}</h1>
             <p>{familia.frase}</p>
           </div>
+          <FotoMarca base={ESCENA[familia.slug] ?? familia.escena} alt="" prioridad />
         </section>
       ) : (
         <section className="marco catalogo-titulo">
@@ -104,7 +107,7 @@ export default async function Tienda({ searchParams }: { searchParams: Promise<B
         </div>
       </div>
 
-      <section className="marco" style={{ paddingBottom: "clamp(56px, 8vw, 120px)", paddingTop: 12 }} aria-label="Productos">
+      <section className="marco" style={{ paddingBottom: "clamp(56px, 8vw, 120px)" }} aria-label="Productos">
         {lista.length ? (
           <div className="productos">
             {lista.map((p, i) => (
