@@ -348,9 +348,9 @@ async function procesarPedidos(
         cantidad: r.cantidad,
         precio: r.precio,
         estado: r.estado,
-        // El LIVE del que salió el renglón ("" = de ninguno) solo se escribe
-        // cuando TikTok lo manda: una lectura sin el campo no borra el leído.
-        ...(r.roomId != null ? { room_id: r.roomId } : {}),
+        // El LIVE del que salió el renglón ("" = de ninguno; TikTok omite el
+        // campo cuando no es de un live y el lector lo vuelve "").
+        room_id: r.roomId,
       });
       renglones.push({
         orderId: p.orderId,
@@ -362,9 +362,7 @@ async function procesarPedidos(
     }
   }
 
-  // PostgREST exige las mismas llaves en todas las filas de un upsert.
-  await guardarEnLotes(admin, "tiktok_orden_items", filasItems.filter((f) => "room_id" in f), "account_id,line_item_id");
-  await guardarEnLotes(admin, "tiktok_orden_items", filasItems.filter((f) => !("room_id" in f)), "account_id,line_item_id");
+  await guardarEnLotes(admin, "tiktok_orden_items", filasItems, "account_id,line_item_id");
 
   const ordenIds = [...new Set(pedidos.map((p) => p.orderId))];
   const yaRegistrados = await referenciasRegistradas(admin, accountId, ordenIds);
@@ -448,8 +446,9 @@ const RELEER_SIN_ROOM_POR_CORRIDA = 1500;
  * desde `ROOM_ID_DESDE` sin cancelar, los más nuevos primero (la comisión de
  * hosts mira las últimas semanas). Solo escribe `room_id` por renglón, sin
  * volver a procesar el pedido (sin kardex, sin estado, sin fecha de sync):
- * así releer no mueve nada más. Un renglón que TikTok devuelva sin el campo
- * se queda null y se vuelve a pedir en la siguiente corrida.
+ * así releer no mueve nada más. Un renglón sin el campo es "" (TikTok lo
+ * omite cuando no salió de un live); null solo queda en lo que TikTok no
+ * devolvió, y se vuelve a pedir en la siguiente corrida.
  */
 async function releerRoomIdDeLives(admin: any, accountId: string, cliente: Cliente): Promise<{ releidos: number; conLive: number }> {
   const { data, error } = await admin.rpc("tiktok_pedidos_sin_room_id", {
@@ -465,7 +464,6 @@ async function releerRoomIdDeLives(admin: any, accountId: string, cliente: Clien
   let conLive = 0;
   for (const p of pedidos) {
     for (const r of p.renglones) {
-      if (r.roomId == null) continue;
       if (r.roomId) conLive++;
       filas.push({ account_id: accountId, line_item_id: r.lineItemId, order_id: p.orderId, room_id: r.roomId });
     }

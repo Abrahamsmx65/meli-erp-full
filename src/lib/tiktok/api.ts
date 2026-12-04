@@ -274,10 +274,13 @@ export interface RenglonTikTok {
   estado: string | null;
   /**
    * El LIVE del que salió el renglón (`line_items[].room_id`, desde el
-   * 22-oct-2026 en LATAM): id de la sesión, "" si no salió de un live, null
-   * si TikTok no mandó el campo.
+   * 22-oct-2026 en LATAM): id de la sesión, "" si no salió de un live. La
+   * documentación dice «cadena vacía», pero TikTok MX OMITE el campo en los
+   * renglones que no salieron de un live (4-dic-2026: 244 pedidos leídos,
+   * 103 con el campo, ninguno con ""), así que sin campo también es "".
+   * Siempre viene como cadena: null solo si no hay renglón.
    */
-  roomId: string | null;
+  roomId: string;
 }
 
 export interface PaqueteTikTok {
@@ -328,7 +331,7 @@ export function normalizarPedido(o: any): PedidoTikTok {
     // parcial son distintos, y descontar por el del pedido sacaría del
     // almacén pares que siguen ahí.
     estado: li.display_status ?? o.status ?? null,
-    roomId: li.room_id != null ? String(li.room_id) : null,
+    roomId: li.room_id != null ? String(li.room_id) : "",
   }));
 
   const paquetes: PaqueteTikTok[] = (o.packages ?? []).map((p: any) => ({

@@ -2071,8 +2071,12 @@ guárdala numerada.
   donde se creó el renglón («» si no salió de un live) y
   `orders[].buyer_nickname`; el `room_id` es el mismo `live_id` de la
   analítica de Mis LIVE. Se guarda por renglón en `tiktok_orden_items.room_id`
-  (migración 0169; null = sin leer; `RenglonTikTok.roomId`, solo se escribe
-  cuando TikTok lo manda) y el sync completo relee por id los pedidos desde
+  (migración 0169; null = sin leer; `RenglonTikTok.roomId`). **TikTok MX
+  OMITE el campo cuando el renglón no salió de un live** (la documentación
+  dice «cadena vacía»; 4-dic-2026: de 244 pedidos leídos, 103 traían el campo
+  y ninguno traía ""), así que sin campo = "" y se guarda como leído; si se
+  tratara como «sin leer», el fondo releería los mismos pedidos para siempre.
+  El sync completo relee por id los pedidos desde
   `ROOM_ID_DESDE` (22-oct-2026) que aún no lo tienen, 1,500 por corrida, los
   más nuevos primero, SIN volver a procesar el pedido (`releerRoomIdDeLives`
   solo escribe `room_id`; RPC `tiktok_pedidos_sin_room_id`). En Comisión de
