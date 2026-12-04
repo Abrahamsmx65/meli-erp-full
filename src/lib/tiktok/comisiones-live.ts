@@ -16,11 +16,21 @@
  *    siguiente). Los horarios se pueden precargar con los LIVE propios que
  *    TikTok registró en el rango (`tramosDeLives`, inicio a fin + 30 min
  *    como en Mis LIVE) y corregirse a mano.
- *  · TikTok NO dice qué pedido salió de qué live (ver `tiktok/lives.ts`),
- *    así que «atribuido al live propio» es la MISMA regla de Mis LIVE: un
+ *  · TikTok SÍ dice de qué live salió cada renglón (dueño, 4-dic-2026:
+ *    «TikTok sí dice cuáles pedidos son de nuestro live, revísalo bien»):
+ *    desde el 22-oct-2026 los pedidos traen `line_items[].room_id`, el id de
+ *    la sesión de LIVE donde se creó el renglón («» si no salió de un live),
+ *    y ese id es el mismo `live_id` de la analítica de Mis LIVE. Un tramo
+ *    que viene de un LIVE propio (con `liveId`) y es de esa fecha en
+ *    adelante cuenta los pedidos cuyo algún renglón trae ESE `room_id`,
+ *    estén a la hora que estén (fuente `live`); el horario solo sirve para
+ *    enseñar, aparte, cuántos pedidos de la tienda cayeron en la ventana sin
+ *    ser del live (`enHorarioSinLive`) y cuántos aún no tienen el dato leído
+ *    (`sinLeerLive`: el fondo los relee por id). Un tramo a mano, o anterior
+ *    al 22-oct-2026, sigue con la regla vieja de Mis LIVE (fuente `horario`):
  *    pedido de la TIENDA —sin creador afiliado y ya revisado contra la lista
- *    de afiliados— que entró dentro del tramo. Los de creadores no son del
- *    host; los sin revisar no se cuentan y se declaran.
+ *    de afiliados— que entró dentro del tramo; los de creadores no son del
+ *    host, los sin revisar no se cuentan y se declaran.
  *  · Confirmado y pagado = pagado y no cancelado (`UNPAID`, `CANCELLED` y
  *    `ON_HOLD` quedan fuera); las muestras gratis no son venta; lo de los
  *    vendedores externos ya viene quitado por `sinVentasExternas`.
@@ -33,13 +43,13 @@
  *    cifra de Ventas TikTok. Aparte va lo que PAGÓ EL CLIENTE (precio ×
  *    cantidad), por si el acuerdo con el host es sobre eso.
  *  · Un pedido que cae en dos tramos encimados cuenta UNA vez, en el primero.
- *  · Junto a cada tramo que salió de un LIVE va lo que TIKTOK le ATRIBUYE a
- *    ese live (sus pedidos y su venta en pesos, `ventaEnPesos` de Mis LIVE),
- *    como segunda base para la comisión: el 3-dic-2026 el ERP contaba 149
- *    pedidos de la tienda en la ventana del live y TikTok le atribuía 108
- *    (durante un live también se vende por la tarjeta de producto). TikTok
- *    no deja quitarle a esa cifra los cancelados ni los reembolsos; el dueño
- *    elige en la pantalla sobre cuál de las dos pagar.
+ *  · Junto a cada tramo que salió de un LIVE va lo que la ANALÍTICA de
+ *    TikTok le atribuye a ese live (sus pedidos y su venta en pesos,
+ *    `ventaEnPesos` de Mis LIVE), como segunda base para la comisión: esa
+ *    cifra no quita cancelados ni reembolsos y puede sumar la venta
+ *    indirecta; el dueño elige en la pantalla sobre cuál de las dos pagar.
+ *    (El 3-dic-2026, antes del `room_id`, el ERP contaba 149 pedidos de la
+ *    tienda en la ventana del live y TikTok le atribuía 108.)
  */
 import { ESTADO_COMPLETA, ESTADO_EXITOSA } from "./devoluciones";
 import { type OrdenDeLive } from "./lives";
@@ -55,6 +65,16 @@ const NO_CUENTAN = new Set(["UNPAID", "CANCELLED", "CANCEL", "ON_HOLD"]);
 const REEMBOLSADA = new Set([ESTADO_EXITOSA, ESTADO_COMPLETA]);
 /** Estados de una devolución que ya no va a reembolsar nada. */
 const SIN_EFECTO = new Set(["RETURN_OR_REFUND_REQUEST_CANCEL", "REFUND_OR_RETURN_REQUEST_REJECT"]);
+
+/**
+ * Desde qué día (México) los pedidos traen `room_id` en LATAM (aviso de
+ * TikTok del 22-oct-2026). Un tramo de un live anterior no tiene con qué
+ * atribuir y usa el horario.
+ */
+export const ROOM_ID_DESDE = "2026-10-22";
+
+/** Cómo se decidió qué pedidos son del tramo. */
+export type FuenteDeTramo = "live" | "horario";
 
 export interface Tramo {
   /** YYYY-MM-DD en hora de México */
@@ -108,6 +128,10 @@ export interface TotalesComision {
   gmvReembolsado: number;
   /** dentro, pero con una devolución en proceso */
   conDevolucionEnProceso: number;
+  /** solo con fuente `live`: pedidos de la tienda que cayeron en el horario sin ser de ese live (tarjeta de producto…) */
+  enHorarioSinLive: number;
+  /** solo con fuente `live`: pedidos del horario a los que aún no se les leyó de qué live salieron */
+  sinLeerLive: number;
   /** lo que TikTok atribuye a los LIVE de los tramos (suma de los que lo tienen); null si ninguno */
   gmvTikTok: number | null;
   pedidosTikTok: number;
@@ -119,6 +143,8 @@ export interface TotalesComision {
 
 export interface TramoCalculado {
   tramo: Tramo;
+  /** `live` = por el `room_id` de TikTok; `horario` = pedidos de la tienda dentro de la ventana */
+  fuente: FuenteDeTramo;
   /** ventana en UTC */
   desdeUtc: string;
   hastaUtc: string;
@@ -216,13 +242,13 @@ export function tramosDeLives(
 function totalesVacios(): TotalesComision {
   return {
     pedidos: 0, pares: 0, gmv: 0, pagoCliente: 0, comision: 0, deCreadores: 0, sinRevisar: 0, reembolsados: 0, gmvReembolsado: 0, conDevolucionEnProceso: 0,
-    gmvTikTok: null, pedidosTikTok: 0, tramosSinTikTok: 0, comisionTikTok: null,
+    enHorarioSinLive: 0, sinLeerLive: 0, gmvTikTok: null, pedidosTikTok: 0, tramosSinTikTok: 0, comisionTikTok: null,
   };
 }
 
 /** Suma `b` en `a` renglón por renglón; lo de TikTok se suma solo donde lo hay. */
 function sumar(a: TotalesComision, b: TotalesComision): void {
-  for (const k of ["pedidos", "pares", "gmv", "pagoCliente", "comision", "deCreadores", "sinRevisar", "reembolsados", "gmvReembolsado", "conDevolucionEnProceso", "pedidosTikTok", "tramosSinTikTok"] as const) {
+  for (const k of ["pedidos", "pares", "gmv", "pagoCliente", "comision", "deCreadores", "sinRevisar", "reembolsados", "gmvReembolsado", "conDevolucionEnProceso", "enHorarioSinLive", "sinLeerLive", "pedidosTikTok", "tramosSinTikTok"] as const) {
     a[k] += b[k];
   }
   if (b.gmvTikTok != null) a.gmvTikTok = (a.gmvTikTok ?? 0) + b.gmvTikTok;
@@ -232,10 +258,16 @@ function redondear(x: number): number {
   return Math.round(x * 100) / 100;
 }
 
+/** Si un tramo se decide por el `room_id` de TikTok (live propio de la fecha en que ya se manda). */
+export function tramoVaPorLive(t: Tramo, roomIdDesde = ROOM_ID_DESDE): boolean {
+  return Boolean(t.liveId) && t.fecha >= roomIdDesde;
+}
+
 /**
  * El GMV de cada tramo y el total, con la comisión al `porcentaje` dado.
  * `devoluciones` son las de los pedidos del rango (varias por pedido valen);
- * `atribuido` es lo que TikTok le atribuye a cada live (por `liveId`).
+ * `atribuido` es lo que la analítica de TikTok le atribuye a cada live (por
+ * `liveId`); `roomIdDesde` es desde qué día los renglones traen `room_id`.
  */
 export function calcularComision(
   ordenes: OrdenDeLive[],
@@ -244,10 +276,21 @@ export function calcularComision(
   devoluciones: DevolucionDePedido[],
   porcentaje: number,
   atribuido: Map<string, AtribuidoTikTok> = new Map(),
+  roomIdDesde = ROOM_ID_DESDE,
 ): ResultadoComision {
   const pct = Number.isFinite(porcentaje) && porcentaje > 0 ? porcentaje : 0;
   const porOrden = new Map<string, RenglonParaVentas[]>();
+  // De qué lives salió cada pedido (todos sus renglones, cancelados también:
+  // la atribución no cambia porque un par se cancele) y si falta leerlo.
+  const livesDe = new Map<string, Set<string>>();
+  const sinLeer = new Set<string>();
   for (const r of renglones) {
+    if (r.roomId == null) sinLeer.add(r.orderId);
+    else if (r.roomId) {
+      const s = livesDe.get(r.orderId) ?? new Set<string>();
+      s.add(r.roomId);
+      livesDe.set(r.orderId, s);
+    }
     if (NO_CUENTAN.has(String(r.estado ?? "").toUpperCase())) continue;
     const lista = porOrden.get(r.orderId) ?? [];
     lista.push(r);
@@ -267,8 +310,10 @@ export function calcularComision(
   const salida: TramoCalculado[] = [];
   for (const tramo of tramos) {
     const ventana = ventanaDeTramo(tramo);
+    const porLive = tramoVaPorLive(tramo, roomIdDesde);
+    const fuente: FuenteDeTramo = porLive ? "live" : "horario";
     if (!ventana) {
-      salida.push({ tramo, desdeUtc: "", hastaUtc: "", totales: totalesVacios(), pedidos: [], tiktok: null, error: "Fecha u hora mal escrita: este tramo no se contó." });
+      salida.push({ tramo, fuente, desdeUtc: "", hastaUtc: "", totales: totalesVacios(), pedidos: [], tiktok: null, error: "Fecha u hora mal escrita: este tramo no se contó." });
       continue;
     }
     const t = totalesVacios();
@@ -282,16 +327,34 @@ export function calcularComision(
     for (const o of ordenes) {
       if (!o.creadoEn || o.esMuestra || NO_CUENTAN.has(String(o.estado ?? "").toUpperCase())) continue;
       const ms = Date.parse(o.creadoEn);
-      if (!Number.isFinite(ms) || ms < ventana.desdeMs || ms >= ventana.hastaMs) continue;
-      if (yaContado.has(o.orderId)) continue;
-      yaContado.add(o.orderId);
-      if (o.creador) {
-        t.deCreadores++;
-        continue;
-      }
-      if (!o.afiliadoLeido) {
-        t.sinRevisar++;
-        continue;
+      if (!Number.isFinite(ms)) continue;
+      const enVentana = ms >= ventana.desdeMs && ms < ventana.hastaMs;
+      if (porLive) {
+        // Por el `room_id` de TikTok: es del live si algún renglón lo trae,
+        // a la hora que sea. Lo que cayó en el horario sin serlo (o sin el
+        // dato) solo se cuenta aparte, para explicar la diferencia.
+        const delLive = livesDe.get(o.orderId)?.has(tramo.liveId!) ?? false;
+        if (!delLive) {
+          if (enVentana && !yaContado.has(o.orderId)) {
+            if (sinLeer.has(o.orderId)) t.sinLeerLive++;
+            else if (!o.creador) t.enHorarioSinLive++;
+          }
+          continue;
+        }
+        if (yaContado.has(o.orderId)) continue;
+        yaContado.add(o.orderId);
+      } else {
+        if (!enVentana) continue;
+        if (yaContado.has(o.orderId)) continue;
+        yaContado.add(o.orderId);
+        if (o.creador) {
+          t.deCreadores++;
+          continue;
+        }
+        if (!o.afiliadoLeido) {
+          t.sinRevisar++;
+          continue;
+        }
       }
       const vivos = porOrden.get(o.orderId) ?? [];
       const pares = vivos.reduce((a, r) => a + r.cantidad, 0);
@@ -329,6 +392,7 @@ export function calcularComision(
     sumar(total, t);
     salida.push({
       tramo,
+      fuente,
       desdeUtc: new Date(ventana.desdeMs).toISOString(),
       hastaUtc: new Date(ventana.hastaMs).toISOString(),
       totales: t,

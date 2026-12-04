@@ -2062,6 +2062,28 @@ guárdala numerada.
   149 pedidos de la tienda en la ventana del live y TikTok le atribuía 108
   (durante el live también se vende por tarjeta de producto); la cifra de TikTok
   no quita cancelados ni reembolsos y el dueño elige la base.
+  **TIKTOK SÍ DICE DE QUÉ LIVE SALIÓ CADA PEDIDO: `room_id`** (dueño,
+  4-dic-2026: «TikTok sí dice cuáles pedidos son de nuestro live, revísalo
+  bien»; verificado en el changelog de la Partner Center, «All Markets: Order
+  APIs Add LIVE Session ID and Buyer Nickname Fields», 22-oct-2026, LATAM
+  incluido): Get Order List / Get Order Detail (202309 y 202507, los que ya
+  usa el ERP) traen `orders[].line_items[].room_id` = id de la sesión de LIVE
+  donde se creó el renglón («» si no salió de un live) y
+  `orders[].buyer_nickname`; el `room_id` es el mismo `live_id` de la
+  analítica de Mis LIVE. Se guarda por renglón en `tiktok_orden_items.room_id`
+  (migración 0169; null = sin leer; `RenglonTikTok.roomId`, solo se escribe
+  cuando TikTok lo manda) y el sync completo relee por id los pedidos desde
+  `ROOM_ID_DESDE` (22-oct-2026) que aún no lo tienen, 1,500 por corrida, los
+  más nuevos primero, SIN volver a procesar el pedido (`releerRoomIdDeLives`
+  solo escribe `room_id`; RPC `tiktok_pedidos_sin_room_id`). En Comisión de
+  hosts un tramo de un LIVE propio de esa fecha en adelante cuenta los pedidos
+  cuyo algún renglón trae ESE `room_id`, a la hora que sea (`fuente: live`;
+  un creador no lo quita: el `room_id` nuestro manda); los que cayeron en el
+  horario sin ser del live (`enHorarioSinLive`) y los sin leer (`sinLeerLive`)
+  se enseñan aparte. Un tramo a mano o anterior al 22-oct sigue por horario
+  (`fuente: horario`). `tiktok_ventas_pedidos` entrega `roomId` por renglón.
+  Mis LIVE (`pedidosDelLive`) sigue con la ventana de tiempo: sus columnas de
+  pedidos ya no se enseñan.
   **OFERTAS RELÁMPAGO desde el panel** (`tiktok/promociones.ts` puro con
   pruebas, `servicios/tiktok-promociones.ts`, `/tiktok/promociones`
   «Ofertas relámpago» en el menú, `POST /api/tiktok/promociones`, tabla

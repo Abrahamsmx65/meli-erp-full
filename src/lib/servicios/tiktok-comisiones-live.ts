@@ -1,8 +1,9 @@
 /**
  * Comisión de hosts de los LIVE propios: los pedidos del rango que cubren los
- * tramos elegidos (RPC `tiktok_ventas_pedidos`, el mismo de Mis LIVE), sin lo
- * de los vendedores externos y con las devoluciones de esos pedidos, para que
- * el motor puro (`tiktok/comisiones-live.ts`) saque el GMV de cada tramo.
+ * tramos elegidos (RPC `tiktok_ventas_pedidos`, el mismo de Mis LIVE, con el
+ * `room_id` de cada renglón = el LIVE del que salió), sin lo de los
+ * vendedores externos y con las devoluciones de esos pedidos, para que el
+ * motor puro (`tiktok/comisiones-live.ts`) saque el GMV de cada tramo.
  *
  * También entrega los LIVE propios registrados por TikTok en un rango como
  * tramos sugeridos, para no teclear los horarios a mano.
@@ -102,6 +103,7 @@ export async function calcularComisionLives(db: DB, accountId: string, tramos: T
     cantidad: Number(i.cantidad ?? 0) || 0,
     precio: i.precio != null ? Number(i.precio) : null,
     estado: i.estado ?? null,
+    roomId: i.roomId != null ? String(i.roomId) : null,
   }));
   const { ordenes, renglones } = sinVentasExternas(ordenesCrudas, renglonesCrudos, externos);
 
