@@ -2035,6 +2035,33 @@ guárdala numerada.
   desde ese día va como columna «Seguidores» de la tabla (con likes,
   comentarios y compartidos en el título) y como cifra del rango
   (`ResumenLives.seguidoresNuevos`, `likes`, `comentarios`).
+  **COMISIÓN DE HOSTS de los LIVE propios** (`tiktok/comisiones-live.ts`
+  puro con pruebas: `ventanaDeTramo`, `tramosDeLives`, `calcularComision`;
+  `servicios/tiktok-comisiones-live.ts`; `/tiktok/comisiones` «Comisión de
+  hosts» en el menú de TikTok; `GET`/`POST /api/tiktok/comisiones-live`;
+  `components/comisiones-live-tiktok.tsx`; dueño, 3-dic-2026: «para pagarle a
+  los host de mi live su comisión: elegir un rango de fechas y la hora en esas
+  fechas (en algunos días serían diferentes horas) y que me salga el GMV de las
+  ventas confirmadas y pagadas, no canceladas ni reembolsos; solo los pedidos
+  atribuidos a los live propios de mi cuenta en esos horarios»): TRAMOS de
+  fecha + hora de inicio + fin en hora de México (fin menor que inicio = cruza
+  la medianoche), precargados con los LIVE propios del rango de `tiktok_lives`
+  (inicio a fin + 30 min, como Mis LIVE) y editables; «atribuido al live» es la
+  MISMA regla de `pedidosDelLive` (TikTok no dice qué pedido salió de qué
+  live): pedido de la TIENDA, sin creador y ya revisado contra afiliados, que
+  entró en el tramo; pagado y no cancelado (UNPAID, CANCELLED, ON_HOLD fuera),
+  sin muestras, sin vendedores externos (`sinVentasExternas`), y un pedido con
+  devolución `RETURN_OR_REFUND_REQUEST_SUCCESS` / `_COMPLETE` en
+  `tiktok_devoluciones` sale completo del GMV (una en proceso cuenta y se
+  avisa). GMV = `ventaDeOrden` (la venta según TikTok, igual que Ventas
+  TikTok) y aparte lo que pagó el cliente; comisión = GMV × %. Un pedido en dos
+  tramos encimados cuenta una vez. Nada se guarda: se calcula al clic con el
+  RPC `tiktok_ventas_pedidos` del rango. **Junto a cada tramo va lo que TikTok
+  ATRIBUYE al live** (`AtribuidoTikTok`, de `tiktok_lives` con `ventaEnPesos`;
+  radio «Pagar la comisión sobre» en la pantalla): el 3-dic-2026 el ERP contaba
+  149 pedidos de la tienda en la ventana del live y TikTok le atribuía 108
+  (durante el live también se vende por tarjeta de producto); la cifra de TikTok
+  no quita cancelados ni reembolsos y el dueño elige la base.
   **OFERTAS RELÁMPAGO desde el panel** (`tiktok/promociones.ts` puro con
   pruebas, `servicios/tiktok-promociones.ts`, `/tiktok/promociones`
   «Ofertas relámpago» en el menú, `POST /api/tiktok/promociones`, tabla
