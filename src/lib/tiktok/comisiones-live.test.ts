@@ -12,12 +12,13 @@ const orden = (id: string, creadoEn: string, extra: Partial<OrdenDeLive> = {}): 
   creador: null,
   ...extra,
 });
-const renglon = (id: string, sku: string, cantidad: number, precio: number, estado = "COMPLETED"): RenglonParaVentas => ({
+const renglon = (id: string, sku: string, cantidad: number, precio: number, estado = "COMPLETED", roomId: string | null = ""): RenglonParaVentas => ({
   orderId: id,
   skuInterno: sku,
   cantidad,
   precio,
   estado,
+  roomId,
 });
 
 describe("comisión de hosts de los LIVE propios", () => {
@@ -124,12 +125,48 @@ describe("comisión de hosts de los LIVE propios", () => {
       ["L1", { pedidos: 108, gmv: 25000.5 }],
       ["L2", { pedidos: 6, gmv: null }],
     ]);
-    const r = calcularComision(ordenes, [renglon("A", "GT148-BLK-24-MX", 1, 199)], tramos, [], 10, atribuido);
+    const r = calcularComision(ordenes, [renglon("A", "GT148-BLK-24-MX", 1, 199, "COMPLETED", "L1")], tramos, [], 10, atribuido);
+    expect(r.tramos[0].fuente).toBe("live");
+    expect(r.tramos[2].fuente).toBe("horario");
     expect(r.tramos[0].tiktok).toEqual({ pedidos: 108, gmv: 25000.5 });
     expect(r.tramos[0].totales).toMatchObject({ gmv: 199, comision: 19.9, gmvTikTok: 25000.5, pedidosTikTok: 108, comisionTikTok: 2500.05, tramosSinTikTok: 0 });
     expect(r.tramos[1].totales).toMatchObject({ gmvTikTok: null, comisionTikTok: null, tramosSinTikTok: 1 });
     expect(r.tramos[2].tiktok).toBeNull();
     expect(r.total).toMatchObject({ gmv: 199, gmvTikTok: 25000.5, pedidosTikTok: 108, comisionTikTok: 2500.05, tramosSinTikTok: 2 });
+  });
+
+  it("con el room_id de TikTok, el tramo de un live cuenta los pedidos que salieron de ESE live, a la hora que sea", () => {
+    const tramos: Tramo[] = [{ fecha: "2026-12-01", desde: "18:00", hasta: "20:00", liveId: "L1", titulo: "Botas" }];
+    const ordenes: OrdenDeLive[] = [
+      orden("A", "2026-12-02T00:10:00Z"), // en el horario y del live
+      orden("B", "2026-12-02T03:30:00Z"), // fuera del horario pero del live (la compró después): cuenta
+      orden("C", "2026-12-02T00:20:00Z"), // en el horario, de ningún live (tarjeta de producto): no cuenta, se explica
+      orden("D", "2026-12-02T00:25:00Z"), // en el horario, sin leer su room_id: no cuenta, se avisa
+      orden("E", "2026-12-02T00:30:00Z", { creador: "mafer" }), // del live de una creadora: no es nuestro
+      orden("F", "2026-12-02T00:40:00Z", { creador: "mafer", afiliadoLeido: false }), // room_id nuestro manda sobre el creador
+      orden("G", "2026-12-02T00:50:00Z", { estado: "CANCELLED" }), // del live pero cancelado
+      orden("H", "2026-12-02T00:55:00Z"), // del live pero reembolsado
+    ];
+    const renglones = [
+      renglon("A", "GT148-BLK-24-MX", 1, 199, "COMPLETED", "L1"),
+      renglon("A", "GT114-BLK-24-MX", 1, 100, "CANCELLED", "L1"), // par cancelado del mismo pedido: no suma
+      renglon("B", "GT148-BLK-25-MX", 2, 150, "COMPLETED", "L1"),
+      renglon("C", "GT148-BLK-24-MX", 1, 199, "COMPLETED", ""),
+      renglon("D", "GT148-BLK-24-MX", 1, 199, "COMPLETED", null),
+      renglon("E", "GT148-BLK-24-MX", 1, 199, "COMPLETED", "L-creadora"),
+      renglon("F", "GT148-BLK-24-MX", 1, 180, "COMPLETED", "L1"),
+      renglon("G", "GT148-BLK-24-MX", 1, 199, "CANCELLED", "L1"),
+      renglon("H", "GT148-BLK-24-MX", 1, 250, "COMPLETED", "L1"),
+    ];
+    const r = calcularComision(ordenes, renglones, tramos, [{ orderId: "H", estado: "RETURN_OR_REFUND_REQUEST_COMPLETE", reembolso: 250 }], 10);
+    const tc = r.tramos[0];
+    expect(tc.fuente).toBe("live");
+    expect(tc.pedidos.map((p) => p.orderId)).toEqual(["A", "F", "B"]);
+    expect(tc.totales).toMatchObject({ pedidos: 3, pares: 4, gmv: 199 + 300 + 180, comision: 67.9, reembolsados: 1, gmvReembolsado: 250, enHorarioSinLive: 1, sinLeerLive: 1, deCreadores: 0, sinRevisar: 0 });
+    // Antes del 22-oct-2026 TikTok no mandaba el room_id: el tramo de un live va por horario.
+    const viejo = calcularComision(ordenes, renglones, [{ ...tramos[0], fecha: "2026-10-01" }], [], 10);
+    expect(viejo.tramos[0].fuente).toBe("horario");
+    expect(viejo.tramos[0].totales.pedidos).toBe(0);
   });
 
   it("un pedido en dos tramos encimados cuenta una vez y un tramo mal escrito se declara", () => {

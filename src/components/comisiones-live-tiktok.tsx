@@ -22,9 +22,10 @@ const CAMPO = "rounded-lg border px-2 py-1 text-sm";
 /**
  * Comisión de hosts: el dueño elige los días y los horarios (distintos por
  * día si hace falta, o los de sus LIVE propios con un clic), pone el
- * porcentaje y ve el GMV de los pedidos de la tienda en cada tramo. Todo se
- * calcula en el servidor (`/api/tiktok/comisiones-live`); aquí solo se arma
- * la lista y se enseña el resultado.
+ * porcentaje y ve el GMV de los pedidos que TikTok marca como de cada LIVE
+ * (`room_id`; un horario a mano cuenta los pedidos de la tienda en la
+ * ventana). Todo se calcula en el servidor (`/api/tiktok/comisiones-live`);
+ * aquí solo se arma la lista y se enseña el resultado.
  */
 export function ComisionesLiveTikTok({
   hoy,
@@ -43,7 +44,7 @@ export function ComisionesLiveTikTok({
   const [porcentaje, setPorcentaje] = useState(String(porcentajeInicial));
   const [resultado, setResultado] = useState<(ResultadoComision & { invalidos?: number[] }) | null>(null);
   const [ocupado, setOcupado] = useState<"" | "lives" | "calculo">("");
-  /** sobre qué GMV se paga: los pedidos de la tienda en el horario (ERP) o lo que TikTok atribuye al live */
+  /** sobre qué GMV se paga: los pedidos del live según su `room_id` (ERP) o lo que la analítica de TikTok atribuye al live */
   const [base, setBase] = useState<"erp" | "tiktok">("erp");
   const [error, setError] = useState<string | null>(null);
 
@@ -105,6 +106,8 @@ export function ComisionesLiveTikTok({
   const hayTikTok = Boolean(t && t.gmvTikTok != null);
   const baseActiva = base === "tiktok" && hayTikTok ? "tiktok" : "erp";
   const comisionTotal = baseActiva === "tiktok" ? (t?.comisionTikTok ?? 0) : (t?.comision ?? 0);
+  const porLive = resultado ? resultado.tramos.filter((tc) => tc.fuente === "live" && !tc.error).length : 0;
+  const porHorario = resultado ? resultado.tramos.filter((tc) => tc.fuente === "horario" && !tc.error).length : 0;
 
   return (
     <div className="space-y-4">
@@ -205,25 +208,42 @@ export function ComisionesLiveTikTok({
             <span className="texto-2">Pagar la comisión sobre:</span>
             <label className="flex items-center gap-1">
               <input type="radio" name="base" checked={baseActiva === "erp"} onChange={() => setBase("erp")} />
-              los pedidos de la tienda en el horario (pagados, sin cancelados ni reembolsos)
+              los pedidos que TikTok marca como de ese LIVE (pagados, sin cancelados ni reembolsos)
             </label>
             <label className={`flex items-center gap-1${hayTikTok ? "" : " texto-tenue"}`} title={hayTikTok ? "" : "Ningún tramo viene de un LIVE con venta en pesos según TikTok"}>
               <input type="radio" name="base" checked={baseActiva === "tiktok"} disabled={!hayTikTok} onChange={() => setBase("tiktok")} />
-              lo que TikTok atribuye al LIVE (no quita cancelados ni reembolsos)
+              lo que la analítica de TikTok atribuye al LIVE (no quita cancelados ni reembolsos)
             </label>
           </div>
+          {porHorario ? (
+            <Aviso tono="info">
+              {porHorario === 1 ? "Un horario" : `${n(porHorario)} horarios`} {porHorario === 1 ? "no viene" : "no vienen"} de un LIVE de TikTok (a mano, o anterior al 22-oct-2026, cuando TikTok empezó a decir de qué live sale cada pedido):
+              ahí se cuentan los pedidos de la tienda que entraron en la ventana, sin los de creadores.
+              {porLive ? ` Los otros ${n(porLive)} van por el LIVE que TikTok le pone a cada pedido.` : ""}
+            </Aviso>
+          ) : null}
           <Cifras columnas={4}>
             <Ficha
               titulo={baseActiva === "tiktok" ? "GMV según TikTok" : "GMV"}
               valor={pesos(baseActiva === "tiktok" ? (t.gmvTikTok ?? 0) : t.gmv)}
               nota={
                 baseActiva === "tiktok"
-                  ? `lo que TikTok atribuye a ${n(resultado.tramos.length - t.tramosSinTikTok)} LIVE · ${n(t.pedidosTikTok)} pedidos${t.tramosSinTikTok ? ` · ${n(t.tramosSinTikTok)} tramos sin dato de TikTok` : ""}`
-                  : `venta según TikTok de los pedidos pagados, sin cancelados ni reembolsos${t.gmvTikTok != null ? ` · TikTok atribuye ${pesos(t.gmvTikTok)} a los LIVE` : ""}`
+                  ? `lo que la analítica de TikTok atribuye a ${n(resultado.tramos.length - t.tramosSinTikTok)} LIVE · ${n(t.pedidosTikTok)} pedidos${t.tramosSinTikTok ? ` · ${n(t.tramosSinTikTok)} tramos sin dato de TikTok` : ""}`
+                  : `venta según TikTok de los pedidos del live, pagados, sin cancelados ni reembolsos${t.gmvTikTok != null ? ` · la analítica de TikTok atribuye ${pesos(t.gmvTikTok)}` : ""}`
               }
             />
             <Ficha titulo="Comisión" valor={pesos(comisionTotal)} nota={`${resultado.porcentaje}% del GMV ${baseActiva === "tiktok" ? "según TikTok" : "de los pedidos"}`} tono={comisionTotal > 0 ? "bien" : "neutro"} />
-            <Ficha titulo="Pedidos" valor={n(t.pedidos)} nota={`${n(t.pares)} pares · ${pesos(t.pagoCliente)} pagados por los clientes${t.gmvTikTok != null ? ` · TikTok atribuye ${n(t.pedidosTikTok)}` : ""}`} />
+            <Ficha
+              titulo="Pedidos"
+              valor={n(t.pedidos)}
+              nota={[
+                `${n(t.pares)} pares · ${pesos(t.pagoCliente)} pagados por los clientes`,
+                t.gmvTikTok != null ? `la analítica atribuye ${n(t.pedidosTikTok)}` : null,
+                t.enHorarioSinLive ? `${n(t.enHorarioSinLive)} más entraron en el horario sin ser del live` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            />
             <Ficha
               titulo="Fuera"
               valor={n(fuera)}
@@ -238,9 +258,14 @@ export function ComisionesLiveTikTok({
                       .join(" · ")
                   : "ningún pedido del horario quedó fuera"
               }
-              tono={t.sinRevisar ? "alerta" : "neutro"}
+              tono={t.sinRevisar || t.sinLeerLive ? "alerta" : "neutro"}
             />
           </Cifras>
+          {t.sinLeerLive ? (
+            <Aviso tono="alerta">
+              {n(t.sinLeerLive)} {t.sinLeerLive === 1 ? "pedido" : "pedidos"} del horario todavía no {t.sinLeerLive === 1 ? "tiene" : "tienen"} leído de qué live {t.sinLeerLive === 1 ? "salió" : "salieron"}: el fondo los relee cada 15 minutos (los más nuevos primero). Vuelve a calcular más tarde.
+            </Aviso>
+          ) : null}
           {t.conDevolucionEnProceso ? (
             <Aviso tono="info">
               {n(t.conDevolucionEnProceso)} {t.conDevolucionEnProceso === 1 ? "pedido tiene" : "pedidos tienen"} una devolución en proceso: cuentan hoy y, si TikTok la reembolsa, al volver a calcular saldrán.
@@ -263,8 +288,8 @@ export function ComisionesLiveTikTok({
                     <th className="num">GMV</th>
                     <th className="num">Pagó el cliente</th>
                     <th className="num">Fuera</th>
-                    <th className="num">Pedidos TikTok</th>
-                    <th className="num">GMV TikTok</th>
+                    <th className="num" title="lo que la analítica de TikTok (Mis LIVE) le atribuye al live">Pedidos analítica</th>
+                    <th className="num" title="lo que la analítica de TikTok (Mis LIVE) le atribuye al live">GMV analítica</th>
                     <th className="num">Comisión</th>
                   </tr>
                 </thead>
@@ -306,6 +331,11 @@ function RenglonTramo({ tc, base }: { tc: TramoCalculado; base: "erp" | "tiktok"
         <td>
           {tc.tramo.desde} a {tc.tramo.hasta}
           {tc.tramo.titulo ? <span className="texto-tenue ml-2 text-xs">{tc.tramo.titulo}</span> : null}
+          {!tc.error ? (
+            <span className="texto-tenue ml-2 text-xs" title={tc.fuente === "live" ? "pedidos que TikTok marca con el room_id de este live, a la hora que sea" : "pedidos de la tienda que entraron en la ventana, sin los de creadores"}>
+              {tc.fuente === "live" ? "por LIVE de TikTok" : "por horario"}
+            </span>
+          ) : null}
           {tc.error ? <span className="ml-2 text-xs" style={{ color: "var(--critico-texto)" }}>{tc.error}</span> : null}
           {t.pedidos ? (
             <details className="mt-1">
@@ -336,13 +366,15 @@ function RenglonTramo({ tc, base }: { tc: TramoCalculado; base: "erp" | "tiktok"
             t.deCreadores ? `${t.deCreadores} de creadores` : null,
             t.sinRevisar ? `${t.sinRevisar} sin revisar contra afiliados` : null,
             t.conDevolucionEnProceso ? `${t.conDevolucionEnProceso} con devolución en proceso (sí cuentan)` : null,
+            t.enHorarioSinLive ? `${t.enHorarioSinLive} en el horario sin ser del live (no cuentan)` : null,
+            t.sinLeerLive ? `${t.sinLeerLive} del horario sin leer de qué live salieron` : null,
           ]
             .filter(Boolean)
             .join(" · ")}
         >
           {fuera ? n(fuera) : "—"}
         </td>
-        <td className="num cifra" title={tc.tiktok ? "pedidos que TikTok atribuye al live (incluye cancelados y reembolsos)" : tc.tramo.liveId ? "TikTok no da la venta en pesos de este live (sesión en dólares sin productos, o live en curso)" : "horario a mano: sin live de TikTok"}>
+        <td className="num cifra" title={tc.tiktok ? "pedidos que la analítica de TikTok atribuye al live (incluye cancelados y reembolsos)" : tc.tramo.liveId ? "TikTok no da la venta en pesos de este live (sesión en dólares sin productos, o live en curso)" : "horario a mano: sin live de TikTok"}>
           {tc.tiktok ? n(tc.tiktok.pedidos) : "—"}
         </td>
         <td className={`num cifra${base === "tiktok" ? " font-medium" : ""}`}>{tc.tiktok?.gmv != null ? pesos(tc.tiktok.gmv) : "—"}</td>

@@ -12,8 +12,8 @@ export const dynamic = "force-dynamic";
 const PORCENTAJE_POR_OMISION = 10;
 
 /**
- * Comisión de hosts: el GMV de los pedidos de la TIENDA que entraron en los
- * horarios en que cada host estuvo al aire, para pagarle su comisión.
+ * Comisión de hosts: el GMV de los pedidos que TikTok marca como de cada
+ * LIVE propio (`room_id`), para pagarle al host su comisión.
  * Pedido del dueño (3-dic-2026): «elegir un rango de fechas y la hora en esas
  * fechas (en algunos días serían diferentes horas) y que me salga el GMV de
  * las ventas confirmadas y pagadas, no canceladas ni reembolsos; solo los
@@ -42,7 +42,7 @@ export default async function ComisionesLivePage({ searchParams }: { searchParam
       <Encabezado
         ceja="TikTok Shop"
         titulo="Comisión de hosts"
-        descripcion="Elige los días y horarios en que el host estuvo al aire y te da el GMV de lo que se vendió en la tienda en esas horas, para pagarle su comisión."
+        descripcion="Elige los LIVE (o los días y horarios) en que el host estuvo al aire y te da el GMV de los pedidos que TikTok marca como de ese live, para pagarle su comisión."
         ayuda={
           <>
             <p>
@@ -50,9 +50,11 @@ export default async function ComisionesLivePage({ searchParams }: { searchParam
               fin más 30 minutos, como en Mis LIVE) y se pueden corregir, quitar o agregar a mano, con horas distintas en cada día.
             </p>
             <p>
-              TikTok no dice qué pedido salió de qué live, así que «atribuido al live propio» es la misma regla de Mis LIVE: un pedido
-              de la TIENDA (sin creador afiliado) que entró dentro del horario. Los pedidos que trajo un creador no son del host y se
-              enseñan aparte; los que TikTok aún no ha dicho si traen creador no se cuentan hasta la siguiente hora.
+              Desde el 22-oct-2026 TikTok dice de qué LIVE salió cada renglón del pedido (su «room_id»). Un horario que viene de un
+              LIVE propio cuenta los pedidos que TikTok marca con ese live, a la hora que hayan entrado; lo que entró en la ventana sin ser
+              del live (tarjeta de producto, video) se enseña aparte y no cuenta. Los pedidos de antes de esa fecha no traen el dato: para
+              un horario a mano, o de un live anterior, se cuentan los pedidos de la TIENDA (sin creador afiliado) que entraron dentro del
+              horario, como en Mis LIVE. Los pedidos guardados antes del cambio se releen por atrás, los más nuevos primero.
             </p>
             <p>
               Cuentan solo los pedidos pagados y no cancelados, sin muestras gratis ni lo de los vendedores externos; un pedido con
@@ -60,10 +62,9 @@ export default async function ComisionesLivePage({ searchParams }: { searchParam
               aparte se enseña lo que pagaron los clientes.
             </p>
             <p>
-              Junto a cada tramo que salió de un LIVE va lo que TikTok le ATRIBUYE a ese live (sus pedidos y su venta en pesos, como en
-              Mis LIVE): suele ser menor, porque durante un live también se vende por la tarjeta de producto y esos pedidos no son del
-              host (el 3-dic-2026: 149 pedidos de la tienda en la ventana contra 108 atribuidos por TikTok). Esa cifra no quita cancelados
-              ni reembolsos. Se elige sobre cuál de las dos pagar.
+              Junto a cada tramo que salió de un LIVE va lo que la ANALÍTICA de TikTok le atribuye a ese live (sus pedidos y su venta
+              en pesos, como en Mis LIVE). Esa cifra no quita cancelados ni reembolsos y puede sumar venta indirecta, así que puede no
+              coincidir con los pedidos marcados. Se elige sobre cuál de las dos pagar.
             </p>
           </>
         }

@@ -92,6 +92,8 @@ export interface RenglonParaVentas {
   cantidad: number;
   precio: number | null;
   estado: string | null;
+  /** el LIVE del que salió el renglón (`room_id` de TikTok): "" = de ningún live, null = sin leer */
+  roomId?: string | null;
 }
 
 export interface VentaDiariaTikTok {

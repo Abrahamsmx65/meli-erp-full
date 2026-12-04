@@ -348,6 +348,9 @@ async function procesarPedidos(
         cantidad: r.cantidad,
         precio: r.precio,
         estado: r.estado,
+        // El LIVE del que salió el renglón ("" = de ninguno) solo se escribe
+        // cuando TikTok lo manda: una lectura sin el campo no borra el leído.
+        ...(r.roomId != null ? { room_id: r.roomId } : {}),
       });
       renglones.push({
         orderId: p.orderId,
@@ -359,7 +362,9 @@ async function procesarPedidos(
     }
   }
 
-  await guardarEnLotes(admin, "tiktok_orden_items", filasItems, "account_id,line_item_id");
+  // PostgREST exige las mismas llaves en todas las filas de un upsert.
+  await guardarEnLotes(admin, "tiktok_orden_items", filasItems.filter((f) => "room_id" in f), "account_id,line_item_id");
+  await guardarEnLotes(admin, "tiktok_orden_items", filasItems.filter((f) => !("room_id" in f)), "account_id,line_item_id");
 
   const ordenIds = [...new Set(pedidos.map((p) => p.orderId))];
   const yaRegistrados = await referenciasRegistradas(admin, accountId, ordenIds);
@@ -428,6 +433,46 @@ async function conCandadoTikTok<T>(
  */
 /** Cuántos pendientes sin plazo se releen por corrida (TikTok contesta ~1 s por 50: ~20 s). */
 const RELEER_SIN_PLAZO_POR_CORRIDA = 1000;
+
+/**
+ * Desde cuándo TikTok manda `line_items[].room_id` (el LIVE del que salió el
+ * renglón) en LATAM: aviso de la plataforma del 22-oct-2026. Lo anterior no
+ * se relee: TikTok no lo tiene para esos pedidos.
+ */
+export const ROOM_ID_DESDE = "2026-10-22";
+/** Pedidos por corrida a los que se les lee el `room_id` (50 por llamada a TikTok). */
+const RELEER_SIN_ROOM_POR_CORRIDA = 1500;
+
+/**
+ * Lee el LIVE (`room_id`) de los renglones que aún no lo tienen: los pedidos
+ * desde `ROOM_ID_DESDE` sin cancelar, los más nuevos primero (la comisión de
+ * hosts mira las últimas semanas). Solo escribe `room_id` por renglón, sin
+ * volver a procesar el pedido (sin kardex, sin estado, sin fecha de sync):
+ * así releer no mueve nada más. Un renglón que TikTok devuelva sin el campo
+ * se queda null y se vuelve a pedir en la siguiente corrida.
+ */
+async function releerRoomIdDeLives(admin: any, accountId: string, cliente: Cliente): Promise<{ releidos: number; conLive: number }> {
+  const { data, error } = await admin.rpc("tiktok_pedidos_sin_room_id", {
+    p_account: accountId,
+    p_desde: `${ROOM_ID_DESDE}T00:00:00Z`,
+    p_limite: RELEER_SIN_ROOM_POR_CORRIDA,
+  });
+  if (error) throw new Error(error.message);
+  const ids = ((data ?? []) as any[]).map((r) => String(typeof r === "string" ? r : r.tiktok_pedidos_sin_room_id ?? r.order_id ?? r));
+  if (!ids.length) return { releidos: 0, conLive: 0 };
+  const pedidos = await pedidosPorId(cliente, ids);
+  const filas: any[] = [];
+  let conLive = 0;
+  for (const p of pedidos) {
+    for (const r of p.renglones) {
+      if (r.roomId == null) continue;
+      if (r.roomId) conLive++;
+      filas.push({ account_id: accountId, line_item_id: r.lineItemId, order_id: p.orderId, room_id: r.roomId });
+    }
+  }
+  await guardarEnLotes(admin, "tiktok_orden_items", filas, "account_id,line_item_id");
+  return { releidos: pedidos.length, conLive };
+}
 
 /**
  * Vuelve a leer en TikTok los pedidos SIN corte que todavía no tienen su
@@ -755,6 +800,16 @@ async function sincronizarTikTokSinCandado(
     if (releidos.avisos.length) avisos.push(...releidos.avisos);
   } catch (err) {
     avisos.push(`Plazos: ${(err as Error).message}`);
+  }
+
+  // ---- 2c. El LIVE de cada renglón (`room_id`) de los pedidos de antes ---
+  // Los pedidos guardados antes de leer el campo se releen por id, los más
+  // nuevos primero, hasta que todos desde ROOM_ID_DESDE lo traigan.
+  if (!opciones.soloPedidos) try {
+    const r = await releerRoomIdDeLives(admin, accountId, cliente);
+    if (r.releidos) avisos.push(`LIVE de los pedidos: se leyó el room_id de ${r.releidos} pedidos (${r.conLive} renglones salieron de un live).`);
+  } catch (err) {
+    avisos.push(`LIVE de los pedidos: ${(err as Error).message}`);
   }
 
   // Las ventas por día se rehacen en CADA corrida, traiga o no pedidos: si

@@ -272,6 +272,12 @@ export interface RenglonTikTok {
   cantidad: number;
   precio: number | null;
   estado: string | null;
+  /**
+   * El LIVE del que salió el renglón (`line_items[].room_id`, desde el
+   * 22-oct-2026 en LATAM): id de la sesión, "" si no salió de un live, null
+   * si TikTok no mandó el campo.
+   */
+  roomId: string | null;
 }
 
 export interface PaqueteTikTok {
@@ -322,6 +328,7 @@ export function normalizarPedido(o: any): PedidoTikTok {
     // parcial son distintos, y descontar por el del pedido sacaría del
     // almacén pares que siguen ahí.
     estado: li.display_status ?? o.status ?? null,
+    roomId: li.room_id != null ? String(li.room_id) : null,
   }));
 
   const paquetes: PaqueteTikTok[] = (o.packages ?? []).map((p: any) => ({
