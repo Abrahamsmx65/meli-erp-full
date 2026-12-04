@@ -73,6 +73,10 @@
       "schedule": "30 13 * * *"
     },
     {
+      "path": "/api/cron/rendimiento",
+      "schedule": "37 */3 * * *"
+    },
+    {
       "path": "/api/cron/consolidado",
       "schedule": "*/10 * * * *"
     },

@@ -68,6 +68,7 @@ import {
   RadioTower,
   Zap,
   type LucideIcon,
+  Gauge,
 } from "lucide-react";
 import { entradaVisible, type Rol } from "@/lib/acceso/roles";
 import { Logo } from "@/components/logo";
@@ -115,6 +116,7 @@ const GRUPOS: Grupo[] = [
     icono: Landmark,
     entradas: [
       { href: "/cortes", texto: "Estado de resultados", icono: PieChart, ayuda: "Calzado + fundas + Amazon: ganancia real del mes" },
+      { href: "/rendimiento", texto: "Rendimiento", icono: Gauge, ayuda: "Por categoría y por modelo: ganancia en cada marketplace, inversión, colores, tallas que faltan y publicidad" },
       { href: "/cortes/anio", texto: "Año del negocio", icono: CalendarRange, ayuda: "Mayo a abril: el estado de resultados del año, mes por mes y en total" },
       { href: "/cortes/wrapped", texto: "GETAC Wrapped", icono: PartyPopper, ayuda: "Tu año del negocio en tarjetas, como el Wrapped de Spotify" },
       { href: "/gastos", texto: "Gastos", icono: Wallet, ayuda: "Nómina, fletes, renta y 3PL: fijos cada mes y sueltos" },

@@ -3201,6 +3201,33 @@ guárdala numerada.
   a las 10 publicaciones de mica con SKU de otro vendedor («black-S»,
   «MLM2111397273_6_36 EU»…; el dueño ya no vende ahí), y cinco avisos que
   llegan solos o solo explican dejaron de salir en «Pide acción».
+- **PANEL DE RENDIMIENTO por categoría y por modelo** (`/rendimiento` y
+  `/rendimiento/{modelo}`, «Rendimiento» en Negocio; `servicios/rendimiento.ts`
+  motor puro con pruebas, `rendimiento-vista.ts` (lista, puro),
+  `rendimiento-cargar.ts`, cron `/api/cron/rendimiento` cada 3 h, botón
+  «Recalcular» → `POST /api/rendimiento` (trabaja en `after()`),
+  `app_cache` `rendimiento:v1`; dueño, 4-dic-2026: «un panel de rendimiento
+  general para revisar un modelo: cuánto tenemos invertido, cuánto se ganó
+  en los últimos 30 días y en cada marketplace, qué color se vende más, qué
+  tallas se venden bien y cuáles siempre faltan, cómo va de publicidad…
+  verlo por categoría y luego el detalle de cada uno»): los últimos 30 días
+  COMPLETOS (hasta ayer). No tiene reglas propias, junta lo que ya existe:
+  la ganancia por modelo y canal es la del Estado de resultados recortado a
+  esos días (`cargarConsolidado` con `desde`/`hasta` por tramo de mes, uno
+  tras otro: neto real − costo − publicidad del modelo − su parte de gastos
+  de la plataforma; sin costo = null, nunca cero; un canal no calculable no
+  entra y se avisa); la inversión es la de Existencias (`vistaBodega`,
+  fundas de `existencias:fundas`); color y talla salen de
+  `inicio_ventas_skus` (solo calzado; `tallaDeSku` también lee la talla
+  antes del color de Amazon); «falta seguido» = la talla estuvo sin stock en
+  Full ≥ 35 % de los días del plan (`diasSinStock` ÷ `diasHistoria` de
+  `plan_cache`), y «Lo que falta en Full» dice por SKU si hay en bodega o
+  barco para mandar o hay que pedir a China. Además: alcanza (pares de hoy ÷
+  ritmo de 30 días), retorno (ganancia ÷ invertido hoy), TACOS contra el
+  tope de 10 % y las señales de cada modelo (`senalesDeModelo`). Si un canal
+  se cae al recalcular y hay un renglón de menos de 24 h, se conserva ese.
+  Lo más reciente puede no tener depósito todavía: su ganancia entra cuando
+  la plataforma lo paga, como en el Estado de resultados.
 - **AÑO DEL NEGOCIO, de mayo a abril** (`/cortes/anio`, «Año del negocio» en
   Negocio y botón «Año may–abr» en Estado de resultados;
   `servicios/consolidado-anio.ts` motor puro con pruebas: `periodosDelEjercicio`,
