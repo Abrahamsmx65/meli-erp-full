@@ -686,7 +686,9 @@ export async function sincronizar(
     db,
     accountId,
     "meli_sync",
-    10 * 60,
+    // Cubre los 800 s que ahora tiene el botón: con 10 min el candado vencía
+    // antes de que terminara una corrida larga y podía entrar otra encima.
+    14 * 60,
     () => ejecutarSincronizacion(db, accountId, opts),
     "Ya hay una sincronización de Mercado Libre en curso. Espera a que termine.",
   );
