@@ -4315,3 +4315,25 @@ desde su propia carpeta con sus propias dependencias.
   (`clasificarPromo`; dueño: «la promoción normal, la de todos los días, no
   ha cambiado»): salía «no se toca» a $230.99; ahora va al PV normal a .99,
   en «Llevar precios» y en el cron de las 8:00. Las SMART del mismo nombre no.
+
+- **Inicio en VIDRIO y comparación con CUALQUIER rango** (6-dic-2026, dueño:
+  «¿lo haces en Inicio?», «ver la misma info que veo en hoy también si elijo
+  otras fechas»). (1) Estilo de vidrio SOLO en Inicio, como prueba:
+  `<Pagina className="vidrio">` y el bloque VIDRIO al final de `globals.css`
+  (manchas suaves de la paleta detrás, tarjetas translúcidas con
+  `backdrop-filter`, canto claro, sombra larga; tablas con velo blanco; con
+  «reducir transparencia» o «más contraste» se ven las tarjetas de siempre).
+  La paleta crema/arena/café NO cambia; otra pantalla lo toma poniendo la
+  misma clase. (2) El monitor «Hoy contra ayer» ahora sale con todo rango
+  (`graficas/comparar-periodos.ts` puro con pruebas, `components/ui/
+  monitor-periodo.tsx`; sustituyen a `armarMonitorHoy` y `monitor-hoy.tsx`):
+  un día contra el día anterior y el mismo día de la semana anterior (curva
+  por hora); varios días contra los N anteriores y contra los mismos días
+  del mes pasado si el rango empieza el día 1, o cuatro semanas antes si
+  dura menos de 28 días (curva acumulada por día). Si el rango termina HOY,
+  el último día de cada base se corta a esta hora, con la misma regla de
+  siempre. La historia sale de UNA serie de los 89 días cerrados antes de
+  hoy (`rangoHistoria`, `ventas-tiempo:v3:{canal}:{hoy-89}:{hoy-1}`): TikTok
+  tarda ~1.8 s en 90 días, así que `precalcularVentasTiempo` la deja
+  guardada una vez al día y la pantalla la da por buena 6 horas; un rango
+  más viejo que eso se lee a la medida.

@@ -13,9 +13,10 @@ import { NOMBRE_CANAL } from "@/lib/servicios/consolidado";
 import { Ficha } from "@/components/tiles";
 import { Cifras, Encabezado, Pagina, Seccion, SinCuenta } from "@/components/ui/pagina";
 import { GraficaVentasTiempo } from "@/components/ui/grafica-ventas-tiempo";
-import { servirVariosCanalesConFecha } from "@/lib/servicios/ventas-tiempo";
-import { MonitorHoy } from "@/components/ui/monitor-hoy";
-import { armarMonitorHoy, minutoMx } from "@/lib/graficas/monitor-hoy";
+import { rangoHistoria, servirVariosCanalesConFecha } from "@/lib/servicios/ventas-tiempo";
+import { MonitorPeriodo } from "@/components/ui/monitor-periodo";
+import { minutoMx, restarDias } from "@/lib/graficas/monitor-hoy";
+import { armarComparacion, desdeNecesario, unirSeries } from "@/lib/graficas/comparar-periodos";
 import { leerFotosProducto } from "@/lib/servicios/fotos-producto";
 import { fotoDeProducto } from "@/lib/fotos/producto";
 import { ModeloConFoto, esDisenoDeFunda } from "@/components/ui/foto-producto";
@@ -30,9 +31,11 @@ export const dynamic = "force-dynamic";
  * aviso rojo del plan (dueño, 19-oct-2026: «no me interesa ver esto»). Arriba
  * va el MISMO filtro de fechas de Ventas (Hoy por omisión) y TODO lo de
  * abajo sigue a ese rango: cifras, gráfica, venta por canal y modelos («solo
- * se cambia la barra de arriba, no todo el contenido de abajo»). «Hoy contra
- * ayer» solo sale en Hoy, y la utilidad solo en «Este mes» (el estado de
- * resultados guardado es por mes).
+ * se cambia la barra de arriba, no todo el contenido de abajo»). La
+ * comparación de «Hoy contra ayer» sale con CUALQUIER rango contra su periodo
+ * anterior (dueño, 6-dic-2026: «la misma info que veo en hoy también si elijo
+ * otras fechas»; `graficas/comparar-periodos.ts`). La utilidad solo sale en
+ * «Este mes» (el estado de resultados guardado es por mes).
  *
  * Es de TODO el negocio, no solo de MELI (dueño, 9-oct-2026: «no te enfoques
  * solo en MELI sino en todo junto»): calzado en MELI, fundas, Amazon y
@@ -74,11 +77,17 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
     { canal: "tiktok" as const, accountId: cuenta.id },
   ];
   const admin = clienteAdmin();
-  const [mes, serie, serie30, skus, fotos] = await Promise.all([
+  // Contra qué se compara el rango: la historia de antes del periodo. Lo que
+  // cabe en 90 días sale de UNA serie que el fondo deja masticada.
+  const antes = restarDias(rango.desde, 1);
+  const primero = desdeNecesario(rango, hoy);
+  const historia = rangoHistoria(hoy);
+  const rangoBase = primero >= historia.desde && antes <= historia.hasta ? historia : { desde: primero, hasta: antes };
+  const [mes, serie, previa, skus, fotos] = await Promise.all([
     esMes ? leerConsolidadoGuardado(supabase, cuenta, periodo).catch(() => null) : null,
     servirVariosCanalesConFecha(admin, cuentas, rango),
-    // «Hoy contra ayer» necesita ayer y hace 7 días (la serie de 30 días).
-    esHoy ? servirVariosCanalesConFecha(admin, cuentas, { desde: fechaMx(29), hasta: hoy }) : null,
+    // Días cerrados: lo guardado vale 6 horas (no se recalcula en cada visita).
+    servirVariosCanalesConFecha(admin, cuentas, rangoBase, 6 * 3_600_000).catch(() => null),
     // Lo vendido por SKU de los cuatro canales en el rango (migración 0149).
     supabase
       .rpc("inicio_ventas_skus", {
@@ -95,14 +104,12 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
   t.fin();
 
   const series = serie.series;
-  let monitor: ReturnType<typeof armarMonitorHoy> | null = null;
-  if (serie30) {
-    // El monitor corta a la hora en que se leyó la serie (puede ser de hace
-    // unos minutos): comparar contra ayer a la hora de AHORA castigaría a hoy.
-    const leidoEn = serie30.generadoEn ? Date.parse(serie30.generadoEn) : Date.now();
-    const minuto = fechaDe(leidoEn) === hoy ? minutoMx(leidoEn) : minutoMx();
-    monitor = armarMonitorHoy(serie30.series, hoy, minuto);
-  }
+  // El monitor corta a la hora en que se leyó la serie (puede ser de hace
+  // unos minutos): comparar contra ayer a la hora de AHORA castigaría a hoy.
+  const leidoEn = serie.generadoEn ? Date.parse(serie.generadoEn) : Date.now();
+  const minuto = fechaDe(leidoEn) === hoy ? minutoMx(leidoEn) : minutoMx();
+  const monitor =
+    previa && series.length ? armarComparacion(unirSeries(series, previa.series, rango.desde), rango, hoy, minuto) : null;
 
   // Las cifras y la venta por canal salen de la MISMA serie que la gráfica.
   const utilidadDe = new Map((mes?.canales ?? []).map((k) => [k.canal, k.calculable ? k.utilidadNeta : null]));
@@ -138,7 +145,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
   const nombre = nombreDeRango(rango, hoy, inicioMes, nombreDelPeriodo(periodo));
 
   return (
-    <Pagina vivo={120_000}>
+    <Pagina vivo={120_000} className="vidrio">
       <Encabezado
         ceja={fechaLarga()}
         cejaFija
@@ -170,8 +177,11 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
       </Cifras>
 
       {monitor ? (
-        <Seccion titulo="Hoy contra ayer y la semana pasada" descripcion="A la misma hora">
-          <MonitorHoy monitor={monitor} />
+        <Seccion
+          titulo={esHoy ? "Hoy contra ayer y la semana pasada" : `${capital(nombre.replace(/^en /, ""))} contra el periodo anterior`}
+          descripcion={monitor.incluyeHoy ? "A la misma hora" : undefined}
+        >
+          <MonitorPeriodo monitor={monitor} />
         </Seccion>
       ) : null}
 

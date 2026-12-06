@@ -29,6 +29,18 @@ const EDAD_MAX_MS = 2 * 60_000;
  */
 export const CANALES_EN_VIVO: readonly CanalTiempo[] = ["meli_calzado", "meli_fundas"];
 
+/**
+ * La HISTORIA para comparar en Inicio (6-dic-2026): los 89 días cerrados
+ * antes de hoy. Una sola serie cubre la comparación de todos los atajos
+ * (30 días contra los 30 anteriores, este mes contra el pasado). TikTok tarda
+ * ~1.8 s en 90 días, así que el fondo la deja masticada; son días cerrados,
+ * basta con que exista.
+ */
+export function rangoHistoria(hoy: string): { desde: string; hasta: string } {
+  const hace = (dias: number) => new Date(Date.parse(`${hoy}T12:00:00Z`) - dias * 86_400_000).toISOString().slice(0, 10);
+  return { desde: hace(89), hasta: hace(1) };
+}
+
 const num = (x: unknown) => Number(x) || 0;
 
 /** Lo que contesta el RPC, ya con números (jsonb trae numeric como número o texto). */
@@ -67,6 +79,7 @@ export async function servirVentasTiempo(
   canal: CanalTiempo,
   accountId: string,
   rango: { desde: string; hasta: string },
+  edadMaxMs = EDAD_MAX_MS,
 ): Promise<{ datos: VentasTiempo; generadoEn: string | null }> {
   const clave = `ventas-tiempo:v3:${canal}:${rango.desde}:${rango.hasta}`;
   if (CANALES_EN_VIVO.includes(canal)) {
@@ -78,7 +91,7 @@ export async function servirVentasTiempo(
       console.error((e as Error).message);
     }
   }
-  const r = await servirConCacheApp(db, accountId, clave, EDAD_MAX_MS, () => leerVentasTiempo(db, canal, accountId, rango));
+  const r = await servirConCacheApp(db, accountId, clave, edadMaxMs, () => leerVentasTiempo(db, canal, accountId, rango));
   return { datos: r.datos, generadoEn: r.generadoEn };
 }
 
@@ -96,12 +109,14 @@ export async function servirVariosCanalesConFecha(
   db: DB,
   cuentas: { canal: CanalTiempo; accountId: string | null | undefined }[],
   rango: { desde: string; hasta: string },
+  /** cuánto vale lo guardado (días cerrados aguantan horas) */
+  edadMaxMs?: number,
 ): Promise<{ series: VentasTiempo[]; generadoEn: string | null }> {
   const res = await Promise.all(
     cuentas.map(async ({ canal, accountId }) => {
       if (!accountId) return null;
       try {
-        return await servirVentasTiempo(db, canal, accountId, rango);
+        return await servirVentasTiempo(db, canal, accountId, rango, edadMaxMs);
       } catch (e) {
         console.error((e as Error).message);
         return null;
@@ -136,5 +151,17 @@ export async function precalcularVentasTiempo(
       const datos = await leerVentasTiempo(admin, canal, accountId, rango);
       await guardarCacheApp(admin, accountId, clave, datos, Date.now() - t0);
     }
+  }
+  // La historia de Inicio: días cerrados, se calcula una vez por día.
+  const historia = rangoHistoria(hoy);
+  for (const canal of canales) {
+    if (Date.now() > limite) return;
+    if (CANALES_EN_VIVO.includes(canal)) continue;
+    const clave = `ventas-tiempo:v3:${canal}:${historia.desde}:${historia.hasta}`;
+    const g = await leerCacheAppGuardado<VentasTiempo>(admin, accountId, clave);
+    if (g.estado === "encontrado") continue;
+    const t0 = Date.now();
+    const datos = await leerVentasTiempo(admin, canal, accountId, historia);
+    await guardarCacheApp(admin, accountId, clave, datos, Date.now() - t0);
   }
 }

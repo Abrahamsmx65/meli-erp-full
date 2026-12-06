@@ -1275,3 +1275,108 @@
     }
   }
 }
+
+/* ==========================================================================
+   VIDRIO (Inicio, 6-dic-2026; dueño: «¿lo haces en Inicio?»). Estilo de
+   vidrio líquido SOLO en la pantalla que lleve <Pagina className="vidrio">:
+   detrás, manchas suaves de la paleta (arena, café, mostaza, terracota) para
+   que el vidrio tenga qué desenfocar; encima, tarjetas translúcidas con
+   desenfoque, borde claro arriba (la luz en el canto) y sombra larga. La
+   paleta crema/arena/café NO cambia. Las tablas quedan casi sólidas para que
+   los números se lean. Quien pide menos transparencia o más contraste ve las
+   tarjetas de siempre.
+   ========================================================================== */
+@layer components {
+  .pagina.vidrio {
+    position: relative;
+    isolation: isolate;
+    /* un poco más firme: el texto tenue va sobre fondo teñido */
+    --ink-muted: #6e5f51;
+  }
+  .pagina.vidrio::before {
+    content: "";
+    position: absolute;
+    inset: -1.5rem -1rem;
+    z-index: -1;
+    pointer-events: none;
+    /* las orillas se desvanecen: no se ve el recuadro del fondo */
+    -webkit-mask-image:
+      linear-gradient(to right, transparent, #000 5%, #000 95%, transparent),
+      linear-gradient(to bottom, transparent, #000 2rem, #000 calc(100% - 4rem), transparent);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to right, transparent, #000 5%, #000 95%, transparent),
+      linear-gradient(to bottom, transparent, #000 2rem, #000 calc(100% - 4rem), transparent);
+    mask-composite: intersect;
+    background:
+      radial-gradient(52rem 26rem at 6% 0%, rgba(200, 170, 140, 0.6), transparent 62%),
+      radial-gradient(40rem 24rem at 98% 4%, rgba(139, 102, 64, 0.3), transparent 62%),
+      radial-gradient(44rem 28rem at 72% 46%, rgba(211, 165, 46, 0.16), transparent 62%),
+      radial-gradient(42rem 28rem at 4% 70%, rgba(181, 82, 59, 0.12), transparent 62%),
+      radial-gradient(46rem 30rem at 90% 100%, rgba(200, 170, 140, 0.45), transparent 62%);
+  }
+
+  .vidrio .tarjeta,
+  .vidrio .cifras {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.74), rgba(255, 255, 255, 0.54));
+    -webkit-backdrop-filter: blur(22px) saturate(170%);
+    backdrop-filter: blur(22px) saturate(170%);
+    border: 1px solid rgba(255, 255, 255, 0.72);
+    border-radius: 18px;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      0 1px 2px rgba(43, 33, 25, 0.04),
+      0 14px 34px -14px rgba(43, 33, 25, 0.2);
+  }
+  /* La barra de fechas es chica: vidrio más ligero y en píldora. */
+  .vidrio > .tarjeta:not(section) {
+    border-radius: 999px;
+    padding-inline: 1rem;
+  }
+  @media (max-width: 767px) {
+    .vidrio > .tarjeta:not(section) {
+      border-radius: 18px;
+    }
+  }
+  .vidrio .seccion-cabeza {
+    border-bottom-color: rgba(139, 102, 64, 0.14);
+  }
+  .vidrio .cifras > * {
+    box-shadow:
+      1px 0 0 rgba(139, 102, 64, 0.12),
+      0 1px 0 rgba(139, 102, 64, 0.12);
+  }
+  /* Tablas: el encabezado deja de ser franja sólida y los renglones llevan
+     un velo blanco para que las cifras no pierdan contraste. */
+  .vidrio table.datos th {
+    background: rgba(139, 102, 64, 0.07);
+    border-bottom-color: rgba(139, 102, 64, 0.14);
+  }
+  .vidrio table.datos td {
+    background: rgba(255, 255, 255, 0.34);
+    border-bottom-color: rgba(139, 102, 64, 0.09);
+  }
+  .vidrio input[type="date"] {
+    background: rgba(255, 255, 255, 0.6) !important;
+    border-color: rgba(139, 102, 64, 0.18) !important;
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .pagina.vidrio::before {
+      display: none;
+    }
+    .vidrio .tarjeta,
+    .vidrio .cifras {
+      background: var(--surface-1);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      border-color: var(--borde);
+    }
+    .vidrio table.datos th {
+      background: var(--surface-2);
+    }
+    .vidrio table.datos td {
+      background: transparent;
+    }
+  }
+}

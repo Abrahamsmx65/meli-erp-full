@@ -1,32 +1,32 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { cambio, valorDe, type Cifra, type MonitorHoy as Monitor } from "@/lib/graficas/monitor-hoy";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { cambio, valorDe, type Cifra } from "@/lib/graficas/monitor-hoy";
+import { rangoCorto, type Comparacion } from "@/lib/graficas/comparar-periodos";
 import { etiquetaHora, type Medida } from "@/lib/graficas/ventas-tiempo";
 import { compacto, escala } from "./graficas";
 
 /**
- * Monitor de venta de hoy contra ayer y contra el mismo día de la semana
- * pasada, A LA MISMA HORA (motor en `graficas/monitor-hoy.ts`). Tres cifras,
- * la curva acumulada por hora de los tres días y el desglose por canal.
+ * Monitor de un periodo contra los anteriores (motor en
+ * `graficas/comparar-periodos.ts`): hoy contra ayer y la semana pasada A LA
+ * MISMA HORA, o cualquier rango contra el periodo anterior. Tres cifras, la
+ * curva acumulada (por hora en un día, por día en varios) y el desglose por
+ * canal.
  */
 
-const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const ALTO = 180;
-const MARGEN = { arriba: 10, abajo: 24, izq: 52, der: 72 };
-// Hoy en el café de acento; los días de comparación en grises cálidos, el de
-// la semana pasada además punteado: la identidad no va solo en el color.
-const LINEAS = {
-  hoy: { color: "#8b6640", ancho: 2.5, guiones: undefined },
-  ayer: { color: "#998a7b", ancho: 1.75, guiones: undefined },
-  semana: { color: "#c9b8a4", ancho: 1.75, guiones: "5 4" },
-} as const;
+const MARGEN = { arriba: 10, abajo: 24, izq: 52, der: 96 };
+// El periodo en el café de acento; los de comparación en grises cálidos, el
+// segundo además punteado: la identidad no va solo en el color.
+const LINEAS = [
+  { color: "#8b6640", ancho: 2.5, guiones: undefined },
+  { color: "#998a7b", ancho: 1.75, guiones: undefined },
+  { color: "#c9b8a4", ancho: 1.75, guiones: "5 4" },
+] as const;
 
-export function MonitorHoy({ monitor }: { monitor: Monitor }) {
+export function MonitorPeriodo({ monitor }: { monitor: Comparacion }) {
   const [medida, setMedida] = useState<Medida>("importe");
   const m = monitor;
-  const diaSemana = DIAS[new Date(`${m.semana}T12:00:00Z`).getUTCDay()];
-  const hora = horaMinuto(m.minuto);
   const fmt = (x: number) => (medida === "importe" ? pesos(x) : n(x));
   const v = (c: Cifra | null | undefined) => valorDe(c, medida);
   // La otra medida, chica debajo de cada cifra: con Facturación se ven
@@ -34,32 +34,14 @@ export function MonitorHoy({ monitor }: { monitor: Monitor }) {
   // unidades vendidas también»).
   const otra = (c: Cifra | null | undefined) =>
     !c ? null : medida === "importe" ? `${n(c.u)} ${c.u === 1 ? "unidad" : "unidades"}` : pesos(c.i);
-
-  const hoyV = v(m.total.hoy);
-  const comparaciones = [
-    {
-      titulo: "Ayer a esta hora",
-      base: m.total.ayer,
-      hoy: m.total.hoyContraAyer,
-      cerro: m.total.ayerCompleto,
-      cerroTexto: "Ayer cerró en",
-      fuera: m.sinHoraAyer,
-    },
-    {
-      titulo: `El ${diaSemana} pasado a esta hora`,
-      base: m.total.semana,
-      hoy: m.total.hoyContraSemana,
-      cerro: m.total.semanaCompleto,
-      cerroTexto: `El ${diaSemana} pasado cerró en`,
-      fuera: m.sinHoraSemana,
-    },
-  ];
-  const fuera = [...new Set([...m.sinHoraAyer, ...m.sinHoraSemana])];
+  const fuera = [...new Set(m.total.bases.flatMap((b) => b.fuera))];
 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="texto-tenue text-xs">Comparado hasta las {hora}</span>
+        <span className="texto-tenue text-xs">
+          {m.incluyeHoy ? `Comparado hasta las ${horaMinuto(m.minuto)}` : "Periodos completos"}
+        </span>
         <div role="group" className="inline-flex rounded-full border p-0.5" style={{ borderColor: "var(--borde)" }}>
           {(
             [
@@ -83,29 +65,29 @@ export function MonitorHoy({ monitor }: { monitor: Monitor }) {
 
       <div className="grid gap-4 sm:grid-cols-3">
         <div>
-          <div className="texto-2 text-xs font-medium">Hoy hasta ahora</div>
-          <div className="cifra mt-1 text-3xl font-semibold">{fmt(hoyV)}</div>
-          <div className="texto-tenue mt-0.5 text-xs">
-            {medida === "importe" ? `${n(m.total.hoy.u)} unidades` : pesos(m.total.hoy.i)}
-          </div>
+          <div className="texto-2 text-xs font-medium">{capital(m.titulo)}</div>
+          <div className="cifra mt-1 text-3xl font-semibold">{fmt(v(m.total.actual))}</div>
+          <div className="texto-tenue mt-0.5 text-xs">{otra(m.total.actual)}</div>
         </div>
-        {comparaciones.map((c) => {
-          // Hoy solo con los canales que ese día se pueden partir por hora.
-          const d = c.base ? cambio(v(c.hoy), v(c.base)) : null;
+        {m.bases.map((b, k) => {
+          const t = m.total.bases[k];
+          // El periodo solo con los canales que entran a esta comparación.
+          const d = t.aLaPar ? cambio(v(t.actualComparable), v(t.aLaPar)) : null;
           return (
-            <div key={c.titulo}>
-              <div className="texto-2 text-xs font-medium">{c.titulo}</div>
+            <div key={b.clave}>
+              <div className="texto-2 text-xs font-medium">{b.titulo}</div>
               <div className="mt-1 flex items-baseline gap-2">
-                <span className="cifra text-2xl font-semibold">{c.base ? fmt(v(c.base)) : "—"}</span>
+                <span className="cifra text-2xl font-semibold">{t.aLaPar ? fmt(v(t.aLaPar)) : "—"}</span>
                 <Cambio valor={d} grande />
               </div>
-              {c.base ? <div className="texto-tenue mt-0.5 text-xs">{otra(c.base)}</div> : null}
+              {t.aLaPar ? <div className="texto-tenue mt-0.5 text-xs">{otra(t.aLaPar)}</div> : null}
               <div className="texto-tenue mt-0.5 text-xs">
-                {c.cerroTexto} {fmt(v(c.cerro))}
+                {m.esHoy ? null : `${rangoCorto(b)}${m.incluyeHoy ? " · " : ""}`}
+                {m.incluyeHoy ? `Cerró en ${fmt(v(t.completo))}` : null}
               </div>
-              {c.fuera.length && c.base ? (
+              {t.fuera.length && t.aLaPar ? (
                 <div className="texto-tenue text-xs">
-                  Contra {fmt(v(c.hoy))} de hoy sin {c.fuera.join(", ")}
+                  Contra {fmt(v(t.actualComparable))} sin {t.fuera.join(", ")}
                 </div>
               ) : null}
             </div>
@@ -113,19 +95,21 @@ export function MonitorHoy({ monitor }: { monitor: Monitor }) {
         })}
       </div>
 
-      <Curvas monitor={m} medida={medida} diaSemana={diaSemana} />
+      <Curvas monitor={m} medida={medida} />
 
       <div className="-mx-4 overflow-x-auto sm:mx-0">
         <table className="datos">
           <thead>
             <tr>
               <th>Canal</th>
-              <th className="num">Hoy</th>
-              <th className="num">Ayer a esta hora</th>
-              <th className="num">vs ayer</th>
-              <th className="num">{`${capital(diaSemana)} pasado`}</th>
-              <th className="num">vs semana</th>
-              <th className="num">Ayer completo</th>
+              <th className="num">{m.esHoy ? "Hoy" : "Periodo"}</th>
+              {m.bases.map((b) => (
+                <Fragment key={b.clave}>
+                  <th className="num">{b.titulo}</th>
+                  <th className="num">Cambio</th>
+                </Fragment>
+              ))}
+              {m.incluyeHoy ? <th className="num">{`${m.bases[0].corto} completo`}</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -138,27 +122,26 @@ export function MonitorHoy({ monitor }: { monitor: Monitor }) {
                   </span>
                 </td>
                 <td className="num cifra font-medium">
-                  {fmt(v(k.hoy.completo))}
-                  <Otra texto={otra(k.hoy.completo)} />
+                  {fmt(v(k.actual))}
+                  <Otra texto={otra(k.actual)} />
                 </td>
-                <td className="num cifra">
-                  {k.ayer.aEstaHora ? fmt(v(k.ayer.aEstaHora)) : "—"}
-                  <Otra texto={otra(k.ayer.aEstaHora)} />
-                </td>
-                <td className="num">
-                  <Cambio valor={k.ayer.aEstaHora ? cambio(v(k.hoy.completo), v(k.ayer.aEstaHora)) : null} />
-                </td>
-                <td className="num cifra">
-                  {k.semana.aEstaHora ? fmt(v(k.semana.aEstaHora)) : "—"}
-                  <Otra texto={otra(k.semana.aEstaHora)} />
-                </td>
-                <td className="num">
-                  <Cambio valor={k.semana.aEstaHora ? cambio(v(k.hoy.completo), v(k.semana.aEstaHora)) : null} />
-                </td>
-                <td className="num cifra texto-2">
-                  {fmt(v(k.ayer.completo))}
-                  <Otra texto={otra(k.ayer.completo)} />
-                </td>
+                {k.bases.map((b, i) => (
+                  <Fragment key={i}>
+                    <td className="num cifra">
+                      {b.aLaPar ? fmt(v(b.aLaPar)) : "—"}
+                      <Otra texto={otra(b.aLaPar)} />
+                    </td>
+                    <td className="num">
+                      <Cambio valor={b.aLaPar ? cambio(v(k.actual), v(b.aLaPar)) : null} />
+                    </td>
+                  </Fragment>
+                ))}
+                {m.incluyeHoy ? (
+                  <td className="num cifra texto-2">
+                    {fmt(v(k.bases[0].completo))}
+                    <Otra texto={otra(k.bases[0].completo)} />
+                  </td>
+                ) : null}
               </tr>
             ))}
           </tbody>
@@ -190,7 +173,7 @@ function Cambio({ valor, grande }: { valor: number | null; grande?: boolean }) {
   );
 }
 
-function Curvas({ monitor, medida, diaSemana }: { monitor: Monitor; medida: Medida; diaSemana: string }) {
+function Curvas({ monitor, medida }: { monitor: Comparacion; medida: Medida }) {
   const [ancho, setAncho] = useState(640);
   const [activo, setActivo] = useState<number | null>(null);
   const caja = useRef<HTMLDivElement>(null);
@@ -204,20 +187,25 @@ function Curvas({ monitor, medida, diaSemana }: { monitor: Monitor; medida: Medi
     return () => ro.disconnect();
   }, []);
 
+  const porHora = monitor.paso === "hora";
+  // Las de comparación primero: el periodo se pinta encima.
   const series = [
-    { clave: "semana" as const, nombre: `${capital(diaSemana)} pasado`, puntos: monitor.curvas.semana },
-    { clave: "ayer" as const, nombre: "Ayer", puntos: monitor.curvas.ayer },
-    { clave: "hoy" as const, nombre: "Hoy", puntos: monitor.curvas.hoy },
+    ...monitor.bases.map((b, k) => ({ linea: LINEAS[k + 1], nombre: b.corto, puntos: monitor.curvas.bases[k] })).reverse(),
+    { linea: LINEAS[0], nombre: monitor.esHoy ? "Hoy" : "Periodo", puntos: monitor.curvas.actual },
   ];
+  const pasos = Math.max(2, porHora ? 24 : Math.max(...series.map((s) => s.puntos.length)));
   const val = (c: Cifra) => valorDe(c, medida);
   const { max, ticks } = escala(series.flatMap((s) => s.puntos.map(val)));
   if (max <= 1 && series.every((s) => s.puntos.every((p) => val(p) === 0))) return null;
 
   const areaW = Math.max(1, ancho - MARGEN.izq - MARGEN.der);
   const areaH = ALTO - MARGEN.arriba - MARGEN.abajo;
-  const x = (h: number) => MARGEN.izq + (h / 23) * areaW;
+  const x = (h: number) => MARGEN.izq + (h / (pasos - 1)) * areaW;
   const y = (v: number) => ALTO - MARGEN.abajo - (max > 0 ? (v / max) * areaH : 0);
   const fmt = (v: number) => (medida === "importe" ? pesos(v) : n(v));
+  const marcas = porHora
+    ? [0, 6, 12, 18, 23]
+    : [...new Set([0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * (pasos - 1))))];
 
   // Etiquetas al final de cada línea, separadas para que no se encimen.
   const finales = series
@@ -228,7 +216,7 @@ function Curvas({ monitor, medida, diaSemana }: { monitor: Monitor; medida: Medi
 
   return (
     <div ref={caja} className="relative select-none" onMouseLeave={() => setActivo(null)}>
-      <svg width={ancho} height={ALTO} role="img" aria-label="Venta acumulada por hora: hoy, ayer y la semana pasada" className="block">
+      <svg width={ancho} height={ALTO} role="img" aria-label="Venta acumulada del periodo contra los anteriores" className="block">
         {ticks.map((t) => (
           <g key={t}>
             <line x1={MARGEN.izq} x2={ancho - MARGEN.der} y1={y(t)} y2={y(t)} stroke="var(--grid)" strokeWidth={1} />
@@ -237,40 +225,40 @@ function Curvas({ monitor, medida, diaSemana }: { monitor: Monitor; medida: Medi
             </text>
           </g>
         ))}
-        {[0, 6, 12, 18, 23].map((h) => (
+        {marcas.map((h) => (
           <text key={h} x={x(h)} y={ALTO - 6} textAnchor="middle" fontSize={11} fill="var(--ink-muted)">
-            {etiquetaHora(h)}
+            {porHora ? etiquetaHora(h) : `Día ${h + 1}`}
           </text>
         ))}
         {activo != null ? <line x1={x(activo)} x2={x(activo)} y1={MARGEN.arriba} y2={ALTO - MARGEN.abajo} stroke="var(--axis)" /> : null}
         {series.map((s) =>
           s.puntos.length ? (
             <polyline
-              key={s.clave}
+              key={s.nombre}
               points={s.puntos.map((p, h) => `${x(h)},${y(val(p))}`).join(" ")}
               fill="none"
-              stroke={LINEAS[s.clave].color}
-              strokeWidth={LINEAS[s.clave].ancho}
-              strokeDasharray={LINEAS[s.clave].guiones}
+              stroke={s.linea.color}
+              strokeWidth={s.linea.ancho}
+              strokeDasharray={s.linea.guiones}
               strokeLinejoin="round"
               strokeLinecap="round"
             />
           ) : null,
         )}
         {finales.map((s) => (
-          <g key={s.clave}>
-            <circle cx={s.xx} cy={y(val(s.puntos[s.puntos.length - 1]))} r={s.clave === "hoy" ? 3.5 : 2.5} fill={LINEAS[s.clave].color} />
+          <g key={s.nombre}>
+            <circle cx={s.xx} cy={y(val(s.puntos[s.puntos.length - 1]))} r={s.linea === LINEAS[0] ? 3.5 : 2.5} fill={s.linea.color} />
             <text x={Math.min(s.xx + 6, ancho - MARGEN.der + 6)} y={s.yy} dy="0.32em" fontSize={11} fill="var(--ink-2)">
               {s.nombre}
             </text>
           </g>
         ))}
-        {Array.from({ length: 24 }, (_, h) => (
+        {Array.from({ length: pasos }, (_, h) => (
           <rect
             key={h}
-            x={x(h) - areaW / 46}
+            x={x(h) - areaW / (2 * (pasos - 1))}
             y={MARGEN.arriba}
-            width={areaW / 23}
+            width={areaW / (pasos - 1)}
             height={areaH}
             fill="transparent"
             onMouseEnter={() => setActivo(h)}
@@ -289,10 +277,12 @@ function Curvas({ monitor, medida, diaSemana }: { monitor: Monitor; medida: Medi
             color: "#fff",
           }}
         >
-          <div style={{ color: "rgba(255,255,255,.65)" }}>Acumulado hasta las {etiquetaHora((activo + 1) % 24)}</div>
+          <div style={{ color: "rgba(255,255,255,.65)" }}>
+            {porHora ? `Acumulado hasta las ${etiquetaHora((activo + 1) % 24)}` : `Acumulado al día ${activo + 1}`}
+          </div>
           <ul className="mt-1 flex flex-col gap-0.5">
             {[...series].reverse().map((s) => (
-              <li key={s.clave} className="flex justify-between gap-2">
+              <li key={s.nombre} className="flex justify-between gap-2">
                 <span>{s.nombre}</span>
                 <span className="cifra">{s.puntos[activo] ? fmt(val(s.puntos[activo])) : "—"}</span>
               </li>
