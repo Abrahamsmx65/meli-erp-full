@@ -198,6 +198,28 @@ describe("numerarPaquetes con orden un-color: dentro del modelo, primero un solo
     ]);
   });
 
+  it("con lotes-juntos (7-dic-2026) los paquetes de un par de cada SKU van antes que los de dos o más: el lote no se parte", () => {
+    const n = numerarPaquetes([
+      mezcla("blk24-dos", [["GT148-BLK-24", 2]]),
+      paq("blk24-a", "GT148-BLK-24"),
+      mezcla("blk24-25", [["GT148-BLK-24", 1], ["GT148-BLK-25", 1]]),
+      paq("blk24-b", "GT148-BLK-24"),
+      paq("blk25", "GT148-BLK-25"),
+      paq("blk23", "GT148-BLK-23"),
+    ], "lotes-juntos");
+    expect(n.map((p) => [p.numero, p.orderId])).toEqual([
+      [1, "blk23"],
+      [2, "blk24-a"],
+      [3, "blk24-b"],
+      [4, "blk24-dos"],
+      [5, "blk24-25"],
+      [6, "blk25"],
+    ]);
+    // Con el orden un-color (cortes de antes) el de dos pares sigue cayendo por su pedido, como se imprimió.
+    const viejo = numerarPaquetes([mezcla("a", [["GT148-BLK-24", 2]]), paq("b", "GT148-BLK-24")], "un-color");
+    expect(viejo.map((p) => p.orderId)).toEqual(["a", "b"]);
+  });
+
   it("con varios modelos, los de varios colores cierran SU modelo, no el corte", () => {
     const n = numerarPaquetes([
       mezcla("gt148-mix", [["GT148-BLK-24", 1], ["GT148-CREAM-25", 1]]),
