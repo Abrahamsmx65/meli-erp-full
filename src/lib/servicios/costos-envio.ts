@@ -27,7 +27,7 @@
  * costo que paga el vendedor, ya con el descuento de envío gratis obligatorio)
  * y `billable_weight` (el peso facturable que salió de esas medidas).
  */
-import { MeliClient, enLotes, trozos } from "../meli/client";
+import { MeliClient, enLotes, traerItemsMeli, trozos } from "../meli/client";
 import { rpcPaginado, traerTodo, type DB } from "../datos/repos";
 import { guardarCacheApp, leerCacheAppGuardado } from "./cache-app";
 import { mensajeErrorDatos } from "./errores-datos";
@@ -455,7 +455,7 @@ export function hayQueReleer(
  * Las medidas viven en DOS lugares distintos y hay que ir por los dos:
  *
  *   · Publicación por talla (una MLM = un SKU): los atributos PACKAGE_* vienen
- *     en el item, y el multiget (`/items?ids=`) trae 20 de un golpe.
+ *     en el item (`traerItemsMeli`: el multiget de 20 murió el 7-dic-2026, hoy una por llamada).
  *   · Publicación con variantes dentro (una MLM con 100 tallas): ni el item ni
  *     la variante traen PACKAGE_*. Viven en el "user product" de cada variante,
  *     que se consulta de una en una porque MELI limita esa ruta a ~1/s. Son la
@@ -496,15 +496,9 @@ export async function sincronizarMedidas(
   const itemIds = [...new Set(filas.map((f) => f.item_id).filter((x): x is string => !!x))];
 
   const items = new Map<string, ItemCrudo>();
-  await enLotes(trozos(itemIds, 20), 5, async (lote) => {
-    const r = await cliente.get<{ code: number; body: ItemCrudo }[]>("/items", {
-      ids: lote.join(","),
-      attributes: "id,price,status,listing_type_id,shipping,attributes,variations",
-    });
-    for (const e of r ?? []) {
-      if (e?.code === 200 && e.body?.id) items.set(e.body.id, e.body);
-    }
-  });
+  for (const e of await traerItemsMeli<ItemCrudo>(cliente, itemIds, "id,price,status,listing_type_id,shipping,attributes,variations")) {
+    if (e?.code === 200 && e.body?.id) items.set(e.body.id, e.body);
+  }
 
   const previas = await traerTodo<FilaPrevia>(
     db,

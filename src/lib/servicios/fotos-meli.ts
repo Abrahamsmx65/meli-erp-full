@@ -14,7 +14,7 @@
  * tiempo; lo que no alcanza lo toma la siguiente (cron cada hora).
  */
 import { traerTodo } from "../datos/repos";
-import { enLotes, trozos, type MeliClient } from "../meli/client";
+import { traerItemsMeli, trozos, type MeliClient } from "../meli/client";
 import {
   armarMapaFundas,
   fotosDeItem,
@@ -47,24 +47,21 @@ async function leerItems(
   const porLeer = itemsPorLeer(ids, guardado, ahora, EDAD_MAX_MS, TOPE_POR_PASADA);
   let leidos = 0;
   let fallidos = 0;
-  for (const tanda of trozos(trozos(porLeer, 20), 10)) {
+  for (const tanda of trozos(porLeer, 100)) {
     if (Date.now() > hastaMs) break;
-    await enLotes(tanda, 5, async (grupo) => {
-      try {
-        const r = await cliente.get<{ code: number; body: any }[]>("/items", {
-          ids: grupo.join(","),
-          attributes: "id,thumbnail_id,thumbnail,pictures,variations",
-        });
-        for (const env of r ?? []) {
-          if (env?.code === 200 && env.body?.id) {
-            items[String(env.body.id)] = fotosDeItem(env.body, Date.now());
-            leidos++;
-          }
+    try {
+      const r = await traerItemsMeli<any>(cliente, tanda, "id,thumbnail_id,thumbnail,pictures,variations");
+      for (const env of r) {
+        if (env?.code === 200 && env.body?.id) {
+          items[String(env.body.id)] = fotosDeItem(env.body, Date.now());
+          leidos++;
+        } else if (env?.code === 0) {
+          fallidos++;
         }
-      } catch {
-        fallidos++;
       }
-    });
+    } catch {
+      fallidos++;
+    }
   }
   // Lo que ya no está en el catálogo se olvida (el renglón no crece para siempre).
   const vivos = new Set(ids);
