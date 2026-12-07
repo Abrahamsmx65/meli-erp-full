@@ -268,8 +268,14 @@ function dibujarLote(pagina: PDFPage, lote: Lote, paquetes: PaqueteNumerado[], y
   const alto = ALTO_LOTE;
   pagina.drawRectangle({ x: M - 2, y: y - alto + FILA - 3, width: ANCHO + 4, height: alto, color: fondoGris, borderColor: negro, borderWidth: 1.4 });
   const base1 = y + 4;
-  pagina.drawText(`#${desde}–#${hasta}`, { x: XS[0] + 2, y: base1, size: 10, font: negrita });
-  pagina.drawText(`LOTE  ·  ${lote.sku}  ·  ${n} ${n === 1 ? "paquete" : "paquetes"} de 1 par`, { x: XS[1] + 2, y: base1, size: 11, font: negrita });
+  // El rango va en la misma línea que «LOTE»: en la columna «#» (30 pt) no
+  // cabía y se encimaba con el texto (visto en el corte #187, 7-dic-2026).
+  pagina.drawText(recorta(`LOTE #${desde}–#${hasta}  ·  ${lote.sku}  ·  ${n} ${n === 1 ? "paquete" : "paquetes"} de 1 par`, XS[3] - XS[0] - 4, 10.5, negrita), {
+    x: XS[0] + 2,
+    y: base1,
+    size: 10.5,
+    font: negrita,
+  });
   const cant = String(n);
   pagina.drawRectangle({ x: XS[3] + 3, y: y + 0.5, width: COL[3] - 6, height: FILA - 2, color: sombraCant, borderColor: negro, borderWidth: 0.8 });
   pagina.drawText(cant, { x: XS[3] + (COL[3] - negrita.widthOfTextAtSize(cant, 10)) / 2, y: base1, size: 10, font: negrita });
