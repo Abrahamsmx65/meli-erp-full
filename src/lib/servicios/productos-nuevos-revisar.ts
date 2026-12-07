@@ -4,7 +4,7 @@
  * (`/api/pedidos/nuevos/fotos`) y el aviso por correo al cargar un
  * contenedor.
  *
- * MELI: la publicación (`/items`, 20 por llamada) trae `pictures`; en las
+ * MELI: la publicación (`/items/{id}`; el multiget de 20 murió el 7-dic-2026) trae `pictures`; en las
  * que tienen variantes cada variante dice cuáles son suyas (`picture_ids`),
  * y eso es lo que cuenta para el color. Amazon: el catálogo por ASIN, una
  * variante (MAIN, PT01…) por foto. Solo se pregunta por lo que toca
@@ -12,7 +12,7 @@
  */
 import type { DB } from "../datos/repos";
 import { clienteDeCuenta } from "./webhooks";
-import { enLotes, trozos } from "../meli/client";
+import { enLotes, traerItemsMeli } from "../meli/client";
 import { Cliente, cuentasAmazon } from "../amazon/spapi";
 import { imagenesDeAsins } from "../amazon/catalogo";
 import { fotosCapturadasPorSku } from "../amazon/fotos-publicacion";
@@ -115,22 +115,17 @@ export async function revisarFotosDeNuevos(db: DB, admin: DB, cuentaId: string, 
       if (!cliente) throw new Error("La cuenta de MELI no tiene tokens guardados.");
 
       const items = new Map<string, ItemMeli>();
-      const respuestas = await enLotes(trozos(itemIds, 20), 4, async (grupo) => {
-        try {
-          return await cliente.get<{ code: number; body: ItemMeli }[]>("/items", {
-            ids: grupo.join(","),
-            attributes: "id,status,pictures,variations",
-          });
-        } catch (err) {
-          errores.push(`MELI no contestó por ${grupo.length} publicaciones: ${(err as Error).message}`);
-          return [] as { code: number; body: ItemMeli }[];
-        }
-      });
-      for (const lote of respuestas) {
-        for (const env of lote ?? []) {
+      let sinContestar = 0;
+      try {
+        const respuestas = await traerItemsMeli<ItemMeli>(cliente, itemIds, "id,status,pictures,variations");
+        for (const env of respuestas) {
           if (env?.code === 200 && env.body?.id) items.set(env.body.id, env.body);
+          else if (env?.code === 0) sinContestar++;
         }
+      } catch (err) {
+        errores.push(`MELI no contestó por ${itemIds.length} publicaciones: ${(err as Error).message}`);
       }
+      if (sinContestar) errores.push(`MELI no contestó por ${sinContestar} publicaciones.`);
 
       for (const p of productos) {
         const f = salida.get(p.clave)!;

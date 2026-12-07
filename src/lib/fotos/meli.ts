@@ -7,7 +7,7 @@
  * y la URL se arma con él, así que se guarda SOLO el id (la URL completa
  * triplicaba el tamaño del renglón y del mapa que baja al navegador):
  *
- *  · `fotosDeItem` saca del multiget de `/items` la foto de la publicación
+ *  · `fotosDeItem` saca del cuerpo de `/items` la foto de la publicación
  *    (`thumbnail_id` o la primera de `pictures`) y la de cada variación
  *    (`variations[].picture_ids[0]`).
  *  · `armarMapaFundas` junta por DISEÑO (499) y por diseño + celular
@@ -43,7 +43,7 @@ export interface FotosDeItem {
 
 const esIdFoto = (x: unknown): x is string => typeof x === "string" && /^[0-9]+-[A-Z]{3}/.test(x);
 
-/** Del cuerpo de `/items` (multiget) a lo que se guarda. */
+/** Del cuerpo de `/items/{id}` (o del multiget de antes) a lo que se guarda. */
 export function fotosDeItem(body: any, ahora: number): FotosDeItem {
   const pics: any[] = Array.isArray(body?.pictures) ? body.pictures : [];
   const primera = pics.map((p) => p?.id).find(esIdFoto) ?? null;
