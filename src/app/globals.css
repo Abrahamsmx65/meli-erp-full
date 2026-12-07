@@ -1280,9 +1280,8 @@
    VIDRIO en TODO el ERP (7-dic-2026; dueño: «¿puedes ponerlo en todo el ERP?
    quedó muy bien»; el 6-dic se probó solo en Inicio). El área de trabajo con
    sesión lleva la clase `vidrio` (el <main> de Marco, en armazon.tsx):
-   detrás, manchas suaves de la paleta (arena, café, mostaza, terracota) que
-   se repiten cada 1,200 px para que las pantallas largas no se queden sin
-   fondo; encima, tarjetas translúcidas con el canto claro arriba y sombra
+   detrás, manchas suaves de la paleta (arena, café, mostaza, terracota) en
+   una capa del alto de la ventana que acompaña al desplazarse; encima, tarjetas translúcidas con el canto claro arriba y sombra
    larga. La paleta crema/arena/café NO cambia.
    SIN backdrop-filter a propósito: una tarjeta con ese filtro se vuelve la
    caja de sus hijos `position: fixed` y atraparía las ventanas emergentes
@@ -1299,12 +1298,24 @@
     /* un poco más firme: el texto tenue va sobre fondo teñido */
     --ink-muted: #6e5f51;
   }
+  /* El fondo va PEGADO a la ventana (sticky, del alto de la pantalla), no
+     estirado a todo lo largo de la página: con `inset: 0` y máscara, en una
+     pantalla larga el navegador pintaba una capa enorme y el desplazamiento
+     iba casi 3 veces más lento (medido el 7-dic-2026: 44 ms por cuadro
+     contra 17; dueño: «todo está más tardado»). Así cuesta lo mismo que no
+     tenerlo. NO volver a ponerlo absoluto a toda la altura. */
   .vidrio::before {
     content: "";
-    position: absolute;
-    inset: 0;
+    display: block;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100lvh;
+    margin-bottom: -100vh;
+    margin-bottom: -100lvh;
     z-index: -1;
     pointer-events: none;
+    contain: strict;
     /* las orillas se desvanecen: no se ve el recuadro del fondo */
     -webkit-mask-image:
       linear-gradient(to right, transparent, #000 5%, #000 95%, transparent),
@@ -1314,16 +1325,13 @@
       linear-gradient(to right, transparent, #000 5%, #000 95%, transparent),
       linear-gradient(to bottom, transparent, #000 1.5rem, #000 calc(100% - 4rem), transparent);
     mask-composite: intersect;
-    /* Un mosaico de 1,200 px de alto que se repite hacia abajo; las manchas
-       viven dentro del mosaico para que la repetición no deje costura. */
     background:
       radial-gradient(52rem 24rem at 6% 12%, rgba(200, 170, 140, 0.62), transparent 62%),
       radial-gradient(40rem 22rem at 98% 15%, rgba(139, 102, 64, 0.3), transparent 62%),
       radial-gradient(44rem 22rem at 72% 46%, rgba(211, 165, 46, 0.16), transparent 62%),
       radial-gradient(42rem 22rem at 4% 66%, rgba(181, 82, 59, 0.12), transparent 62%),
       radial-gradient(46rem 22rem at 90% 84%, rgba(200, 170, 140, 0.48), transparent 62%);
-    background-size: 100% 1200px;
-    background-repeat: repeat-y;
+    background-repeat: no-repeat;
   }
 
   .vidrio .tarjeta,

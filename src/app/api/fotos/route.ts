@@ -19,9 +19,12 @@ export async function GET() {
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sin sesión." }, { status: 401 });
   const cuenta = await cuentaActiva(supabase);
+  // Con el cliente admin: el rol de TikTok no puede escribir `app_cache` y,
+  // si el mapa estaba vencido, lo rearmaba en cada visita sin poder guardarlo.
+  const admin = clienteAdmin();
   const [calzado, fundas] = await Promise.all([
-    cuenta ? leerFotosProducto(supabase, cuenta.id) : Promise.resolve({ modelos: {}, colores: {} }),
-    leerFotosFundas(clienteAdmin()),
+    cuenta ? leerFotosProducto(admin, cuenta.id) : Promise.resolve({ modelos: {}, colores: {} }),
+    leerFotosFundas(admin),
   ]);
   return NextResponse.json(
     { calzado, fundas },
