@@ -27,10 +27,11 @@ describe("detectarLotes", () => {
     expect(textoDeLote(lotes[0])).toBe("LOTE · GT148-BLK-24-MX · 12 paquetes · #1–#12");
   });
 
-  it("un paquete cancelado corta la corrida", () => {
+  it("un paquete cancelado después del corte no parte el lote: se salta y no cuenta", () => {
     const conCancelado = paquetes.map((p) => (p.numero === 6 ? { ...p, cancelado: true } : p));
-    expect(detectarLotes(conCancelado).map((l) => l.sku)).toEqual(["GT148-M BROWN-24-MX"]);
-    expect(detectarLotes(conCancelado, 5).map((l) => `${l.desde}-${l.hasta}`)).toEqual(["1-5", "7-12", "17-26"]);
+    const lotes = detectarLotes(conCancelado);
+    expect(lotes.map((l) => `${l.sku} ${l.desde}-${l.hasta} ×${l.cantidad}`)).toEqual(["GT148-BLK-24-MX 1-12 ×11", "GT148-M BROWN-24-MX 17-26 ×10"]);
+    expect(lotes[0].numeros).not.toContain(6);
   });
 
   it("encuentra el lote de un número y el que abre un código, saltando los lotes ya terminados", () => {

@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { contarMuestras, etiquetaDeModelos, mismoFiltro, modelosDelPedido, normalizarModelos, pedidosConModelos, pedidosDeMuestras, pedidosDeSoloModelos, pendientesPorModelo, resumirRetenidos } from "./corte-modelos";
+import {
+  COLOR_REVUELTOS,
+  colorDelSku,
+  contarMuestras,
+  etiquetaDeModelos,
+  mismoFiltro,
+  modelosDelPedido,
+  normalizarColor,
+  normalizarModelos,
+  pedidosConModelos,
+  pedidosDeMuestras,
+  pedidosDeSoloModelos,
+  pendientesPorModelo,
+  resumirRetenidos,
+} from "./corte-modelos";
 
 const renglones = new Map([
   ["a", [{ sku: "GT148-CREAM-24-MX", cantidad: 1 }]],
@@ -26,6 +40,12 @@ describe("corte por modelo", () => {
     ]);
     expect(r.revueltos).toEqual({ pedidos: 2, pares: 4 });
     expect(r.sinSku).toBe(1);
+    // Por color: solo los de UN SKU; «b» trae dos SKU del GT148 y es revuelto del modelo.
+    expect(r.colores).toEqual([
+      { modelo: "GT114", color: "BEIGE", pedidos: 1, pares: 1 },
+      { modelo: "GT148", color: "CREAM", pedidos: 1, pares: 1 },
+    ]);
+    expect(r.revueltosDeModelo).toEqual([{ modelo: "GT148", pedidos: 1, pares: 3 }]);
   });
 
   it("saca los modelos de un pedido y normaliza el filtro", () => {
@@ -43,6 +63,58 @@ describe("corte por modelo", () => {
     expect(mismoFiltro(null, [])).toBe(true);
     expect(mismoFiltro(["GT148"], null)).toBe(false);
     expect(mismoFiltro(["GT148"], ["GT148", "GT114"])).toBe(false);
+  });
+});
+
+describe("corte por COLOR dentro de un modelo (dueño, 7-dic-2026)", () => {
+  const r = new Map([
+    ["blk1", [{ sku: "GT148-BLK-24-MX", cantidad: 1 }]],
+    ["blk2", [{ sku: "GT148-BLK-24-MX", cantidad: 2 }]], // dos pares del MISMO SKU: no es revuelto
+    ["blk3", [{ sku: "GT148-BLK-24-MX", cantidad: 1 }, { sku: "GT148-BLK-24-MX", cantidad: 1 }]], // mismo SKU en dos renglones
+    ["dk", [{ sku: "GT148-DK BROWN-25-MX", cantidad: 1 }]],
+    ["tallas", [{ sku: "GT148-BLK-24-MX", cantidad: 1 }, { sku: "GT148-BLK-25-MX", cantidad: 1 }]], // mismo color, otra talla: revuelto
+    ["colores", [{ sku: "GT148-BLK-24-MX", cantidad: 1 }, { sku: "GT148-CREAM-24-MX", cantidad: 1 }]], // revuelto
+    ["otro", [{ sku: "GT148-BLK-24-MX", cantidad: 1 }, { sku: "GT114-BEIGE-24-MX", cantidad: 1 }]], // varios modelos: al general
+    ["gt114", [{ sku: "GT114-BEIGE-24-MX", cantidad: 1 }]],
+  ]);
+
+  it("un color toma solo los pedidos de UN SKU de ese color; dos pares del mismo SKU sí entran", () => {
+    expect([...pedidosDeSoloModelos(r, ["GT148"], "blk")]).toEqual(["blk1", "blk2", "blk3"]);
+    expect([...pedidosDeSoloModelos(r, ["GT148"], "DK BROWN")]).toEqual(["dk"]);
+    expect([...pedidosDeSoloModelos(r, ["GT148"], "CREAM")]).toEqual([]);
+  });
+
+  it("«(revueltos)» toma los del modelo con dos o más SKU distintos; lo de varios modelos sigue al general", () => {
+    expect([...pedidosDeSoloModelos(r, ["GT148"], COLOR_REVUELTOS)]).toEqual(["tallas", "colores"]);
+    // Sin color, el corte por modelo de siempre.
+    expect([...pedidosDeSoloModelos(r, ["GT148"])]).toEqual(["blk1", "blk2", "blk3", "dk", "tallas", "colores"]);
+    // Con dos modelos el color no aplica.
+    expect([...pedidosDeSoloModelos(r, ["GT148", "GT114"], "BLK")]).toHaveLength(7);
+  });
+
+  it("el selector cuenta por color y los revueltos del modelo", () => {
+    const p = pendientesPorModelo(r);
+    expect(p.colores).toEqual([
+      { modelo: "GT148", color: "BLK", pedidos: 3, pares: 5 },
+      { modelo: "GT114", color: "BEIGE", pedidos: 1, pares: 1 },
+      { modelo: "GT148", color: "DK BROWN", pedidos: 1, pares: 1 },
+    ]);
+    expect(p.revueltosDeModelo).toEqual([{ modelo: "GT148", pedidos: 2, pares: 4 }]);
+    expect(p.revueltos).toEqual({ pedidos: 1, pares: 2 });
+  });
+
+  it("normaliza, nombra y compara el filtro de color", () => {
+    expect(colorDelSku("GT148-DK BROWN-24-MX")).toBe("DK BROWN");
+    expect(normalizarColor(" blk ")).toBe("BLK");
+    expect(normalizarColor("(Revueltos)")).toBe(COLOR_REVUELTOS);
+    expect(normalizarColor("")).toBeNull();
+    expect(normalizarColor("mal;valor")).toBeNull();
+    expect(etiquetaDeModelos(["GT148"], "BLK")).toBe("solo GT148 · BLK");
+    expect(etiquetaDeModelos(["GT148"], COLOR_REVUELTOS)).toBe("solo GT148 · revueltos (varios SKU)");
+    expect(etiquetaDeModelos(["GT148", "GT114"], "BLK")).toBe("solo GT114 y GT148");
+    expect(mismoFiltro(["GT148"], ["GT148"], "BLK", "blk")).toBe(true);
+    expect(mismoFiltro(["GT148"], ["GT148"], "BLK", null)).toBe(false);
+    expect(mismoFiltro(["GT148"], ["GT148"], COLOR_REVUELTOS, "BLK")).toBe(false);
   });
 });
 

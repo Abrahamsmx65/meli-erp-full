@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { cuentaActiva } from "@/lib/datos/repos";
 import { simularCorte } from "@/lib/servicios/tiktok-despacho";
-import { normalizarModelos } from "@/lib/tiktok/corte-modelos";
+import { normalizarColor, normalizarModelos } from "@/lib/tiktok/corte-modelos";
 import { normalizarVendedor } from "@/lib/tiktok/externos";
 import { clienteAdmin, clienteServidor } from "@/lib/supabase/server";
 
@@ -23,7 +23,9 @@ export async function GET(req: NextRequest) {
     const vendedor = normalizarVendedor(req.nextUrl.searchParams.get("vendedor"));
     // `?muestras=1` simula un corte de MUESTRAS.
     const muestras = req.nextUrl.searchParams.get("muestras") === "1";
-    return NextResponse.json(await simularCorte(clienteAdmin(), cuenta.id, modelos, vendedor, muestras));
+    // `?color=BLK` o `?color=(revueltos)` simula un corte por color dentro del modelo.
+    const color = normalizarColor(req.nextUrl.searchParams.get("color"));
+    return NextResponse.json(await simularCorte(clienteAdmin(), cuenta.id, modelos, vendedor, muestras, color));
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }

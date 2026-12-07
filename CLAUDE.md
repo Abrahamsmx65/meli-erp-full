@@ -932,6 +932,23 @@ guárdala numerada.
   sus SKU (antes salía «(sin renglones)») y la estación no lo elige: la
   etiqueta brinca al siguiente vivo y su código de pedido u hoja contesta
   «se canceló después del corte».
+  **Orden «lotes-juntos» desde el 7-dic-2026** (`ORDEN_ACTUAL`,
+  `ordenDeCorte`, `paresDePaquete` en `tiktok/despacho.ts`; dueño, al ver el
+  corte #187 solo GT148 · BLK: «¿por qué algunos no entran con su lote, si sí
+  podrían ir adentro?», y al ver el #188: «el chiste es que me des primero
+  todos los de lote sin partir y los que están a la mitad los pongas al
+  final»): dentro de cada modelo van primero TODOS los paquetes de un par
+  (por color y talla, lote tras lote) y hasta el final del modelo los de dos
+  o más pares, así ningún lote se parte;
+  con «un-color» un paquete de 2 pares del mismo SKU caía por su pedido en
+  medio y partía el lote de GT148-BLK-24 en seis, dejando sueltos (#153,
+  #154) los de un par que quedaban entre dos de ellos. Los cortes de antes
+  conservan su orden. Y el rango del lote va en la misma línea que «LOTE»
+  (`dibujarLote` en `empaque-pdf.ts`): en la columna «#» se encimaba. El
+  #187 y el #188 (nada preparado) se renumeraron por SQL con el orden nuevo
+  (respaldo de la numeración vieja en `app_cache`
+  `tiktok:corte-{id}:numeracion-vieja`) y `VERSION_ESTAMPA` subió a 9 (y a
+  10 en la segunda vuelta) para que sus tomos se rearmaran.
   **Orden «un-color» desde el 5-oct-2026** (`ORDEN_ACTUAL`, `esDeUnColor`,
   `PaqueteNumerado.variosColores`; dueño: «cuando hago corte por modelo,
   aunque sea el mismo modelo, que se divida primero todo el color completo
@@ -1077,6 +1094,26 @@ guárdala numerada.
   continuación por tiempo (`corteDeHoyQueContinua`) solo se une a un corte
   de hoy con el MISMO filtro: nunca se mezcla un corte de GT148 con uno
   general. El filtro se apaga solo al terminar, como «sin defensa».
+  **CORTE POR COLOR dentro del modelo** (`COLOR_REVUELTOS`, `colorDelSku`,
+  `normalizarColor`, `pedidosDeSoloModelos(…, color)`,
+  `PendientesPorModelo.colores` / `revueltosDeModelo`, `etiquetaDeModelos(…,
+  color)`, `mismoFiltro(…, colorA, colorB)` en `tiktok/corte-modelos.ts`;
+  `soloColor` en `hacerCorte` / `hacerCorteLunes` / `hacerCorteAyer` /
+  `simularCorte` y en el cuerpo de `POST /api/tiktok/cortes` (`?color=` en
+  `/simular`); `tiktok_cortes.color`, migración 0170; segunda fila de fichas
+  «Por color de GT148» bajo el selector por modelo en Despacho; dueño,
+  7-dic-2026: «quiero hacer un corte de solo el GT148 pero en varios cortes
+  separados, uno de cada color y luego otro de lo que viene revuelto de
+  diferentes SKU; lo que viene de la misma talla dos piezas eso no se llama
+  revuelto»): con UN modelo marcado se elige un color —entran los pedidos
+  de UN solo SKU de ese modelo y color, también los de dos o más pares del
+  mismo SKU— o «revueltos (varios SKU)» —los pedidos de ese modelo con DOS
+  o más SKU distintos, sea otra talla u otro color—; un pedido con otro
+  modelo adentro sigue yéndose al corte general. El color se guarda en el
+  corte («(revueltos)» para los revueltos), la lista lo enseña («solo GT148 ·
+  BLK», «solo GT148 · revueltos (varios SKU)») y un corte por color solo se
+  une al de hoy del MISMO color. Con varios modelos marcados el color se
+  ignora; se apaga solo al terminar o al cambiar la lista de modelos.
   **CORTE DE MUESTRAS** (`pedidosDeMuestras`, `contarMuestras` en
   `tiktok/corte-modelos.ts`; `PendienteConFecha.esMuestra` de
   `tiktok_ordenes.es_muestra`; `soloMuestras` en `hacerCorte` /

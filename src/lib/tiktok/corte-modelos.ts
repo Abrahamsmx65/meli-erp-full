@@ -8,6 +8,15 @@
  * un paquete revuelto (GT148 + GT114 en la misma caja) se va con el corte
  * general, decisión del dueño. Motor puro: recibe los renglones de cada
  * pedido ya leídos.
+ *
+ * Corte por COLOR dentro del modelo (dueño, 7-dic-2026: «quiero hacer un
+ * corte de solo el GT148 pero en varios cortes separados, uno de cada color
+ * y luego otro de lo que viene revuelto de diferentes SKU; lo que viene de
+ * la misma talla dos piezas eso no se llama revuelto»): con UN modelo en el
+ * filtro se le puede pedir un COLOR —entran los pedidos de UN solo SKU de
+ * ese modelo y color, aunque traigan dos o más pares del mismo— o los
+ * «(revueltos)» del modelo: los pedidos de ese modelo con DOS o más SKU
+ * distintos (otra talla, otro color o las dos cosas).
  */
 
 import { partirSku } from "./despacho";
@@ -20,6 +29,45 @@ export interface RenglonDeModelo {
 /** El modelo de un SKU del kardex (GT148-CREAM-24-MX → GT148), en mayúsculas. */
 export function modeloDelSku(sku: string): string {
   return partirSku(sku).modelo.trim().toUpperCase();
+}
+
+/** El valor de `color` que pide los pedidos del modelo con varios SKU. */
+export const COLOR_REVUELTOS = "(revueltos)";
+
+/** El color de un SKU del kardex (GT148-DK BROWN-24-MX → DK BROWN), en mayúsculas. */
+export function colorDelSku(sku: string): string {
+  return partirSku(sku).color.trim().toUpperCase();
+}
+
+/** Limpia el filtro de color: un código de color en mayúsculas, `COLOR_REVUELTOS`, o null = sin filtro. */
+export function normalizarColor(color: unknown): string | null {
+  const c = String(color ?? "").trim();
+  if (!c) return null;
+  if (c.toLowerCase() === COLOR_REVUELTOS) return COLOR_REVUELTOS;
+  const alto = c.toUpperCase();
+  return /^[A-Z0-9][A-Z0-9 \/.+-]{0,40}$/.test(alto) ? alto : null;
+}
+
+/** Los SKU distintos de un pedido (sin los renglones sin SKU), en mayúsculas. */
+function skusDelPedido(renglones: RenglonDeModelo[]): Set<string> {
+  const vistos = new Set<string>();
+  for (const r of renglones ?? []) {
+    const sku = String(r.sku ?? "").trim();
+    if (sku && !sku.startsWith("(")) vistos.add(sku.toUpperCase());
+  }
+  return vistos;
+}
+
+/**
+ * Si un pedido de UN solo modelo entra al filtro de color: con un color,
+ * solo los de UN SKU de ese color (dos pares del mismo SKU no son
+ * revuelto); con `COLOR_REVUELTOS`, los de dos o más SKU distintos.
+ */
+function pasaColor(renglones: RenglonDeModelo[], color: string | null): boolean {
+  if (!color) return true;
+  const skus = skusDelPedido(renglones);
+  if (color === COLOR_REVUELTOS) return skus.size >= 2;
+  return skus.size === 1 && colorDelSku([...skus][0]) === color;
 }
 
 /** Limpia y ordena un filtro de modelos; vacío = sin filtro. */
@@ -43,10 +91,13 @@ export function modelosDelPedido(renglones: RenglonDeModelo[]): string[] {
 
 /**
  * Qué pedidos entran a un corte con filtro: los de UN solo modelo que esté
- * en la lista. Sin filtro (lista vacía) entran todos.
+ * en la lista. Sin filtro (lista vacía) entran todos. Con `color` (solo con
+ * un modelo en la lista) además se filtra por color o por revueltos del
+ * modelo (`pasaColor`).
  */
-export function pedidosDeSoloModelos(renglonesPorPedido: Map<string, RenglonDeModelo[]>, modelos: string[]): Set<string> {
+export function pedidosDeSoloModelos(renglonesPorPedido: Map<string, RenglonDeModelo[]>, modelos: string[], color: string | null = null): Set<string> {
   const filtro = new Set(normalizarModelos(modelos));
+  const c = filtro.size === 1 ? normalizarColor(color) : null;
   const salida = new Set<string>();
   for (const [orderId, renglones] of renglonesPorPedido) {
     if (!filtro.size) {
@@ -54,7 +105,7 @@ export function pedidosDeSoloModelos(renglonesPorPedido: Map<string, RenglonDeMo
       continue;
     }
     const m = modelosDelPedido(renglones);
-    if (m.length === 1 && m[0] && filtro.has(m[0])) salida.add(orderId);
+    if (m.length === 1 && m[0] && filtro.has(m[0]) && pasaColor(renglones, c)) salida.add(orderId);
   }
   return salida;
 }
@@ -65,6 +116,10 @@ export interface ResumenModeloPendiente {
   pares: number;
 }
 
+export interface ResumenColorPendiente extends ResumenModeloPendiente {
+  color: string;
+}
+
 export interface PendientesPorModelo {
   /** pedidos de UN solo modelo, por modelo, de mayor a menor */
   modelos: ResumenModeloPendiente[];
@@ -72,11 +127,17 @@ export interface PendientesPorModelo {
   revueltos: { pedidos: number; pares: number };
   /** pedidos sin ningún SKU reconocido */
   sinSku: number;
+  /** de los de un solo modelo, los de UN solo SKU: por modelo y color (el selector del corte por color) */
+  colores: ResumenColorPendiente[];
+  /** de los de un solo modelo, los que traen DOS o más SKU distintos (el corte de revueltos del modelo) */
+  revueltosDeModelo: ResumenModeloPendiente[];
 }
 
 /** Cuántos pedidos pendientes son de un solo modelo, por modelo: lo que enseña el selector. */
 export function pendientesPorModelo(renglonesPorPedido: Map<string, RenglonDeModelo[]>): PendientesPorModelo {
   const porModelo = new Map<string, ResumenModeloPendiente>();
+  const porColor = new Map<string, ResumenColorPendiente>();
+  const revueltosDe = new Map<string, ResumenModeloPendiente>();
   const revueltos = { pedidos: 0, pares: 0 };
   let sinSku = 0;
   for (const renglones of renglonesPorPedido.values()) {
@@ -87,6 +148,20 @@ export function pendientesPorModelo(renglonesPorPedido: Map<string, RenglonDeMod
       f.pedidos += 1;
       f.pares += pares;
       porModelo.set(m[0], f);
+      const skus = skusDelPedido(renglones);
+      if (skus.size === 1) {
+        const color = colorDelSku([...skus][0]);
+        const clave = `${m[0]}\u0000${color}`;
+        const g = porColor.get(clave) ?? { modelo: m[0], color, pedidos: 0, pares: 0 };
+        g.pedidos += 1;
+        g.pares += pares;
+        porColor.set(clave, g);
+      } else if (skus.size >= 2) {
+        const g = revueltosDe.get(m[0]) ?? { modelo: m[0], pedidos: 0, pares: 0 };
+        g.pedidos += 1;
+        g.pares += pares;
+        revueltosDe.set(m[0], g);
+      }
     } else if (m.length === 1) {
       sinSku += 1;
     } else {
@@ -94,19 +169,24 @@ export function pendientesPorModelo(renglonesPorPedido: Map<string, RenglonDeMod
       revueltos.pares += pares;
     }
   }
+  const porPedidos = (a: ResumenModeloPendiente, b: ResumenModeloPendiente) => b.pedidos - a.pedidos || a.modelo.localeCompare(b.modelo, "es", { numeric: true });
   return {
-    modelos: [...porModelo.values()].sort((a, b) => b.pedidos - a.pedidos || a.modelo.localeCompare(b.modelo, "es", { numeric: true })),
+    modelos: [...porModelo.values()].sort(porPedidos),
     revueltos,
     sinSku,
+    colores: [...porColor.values()].sort((a, b) => porPedidos(a, b) || a.color.localeCompare(b.color, "es")),
+    revueltosDeModelo: [...revueltosDe.values()].sort(porPedidos),
   };
 }
 
-/** Cómo se nombra el filtro de un corte: «solo GT148», «solo GT114 y GT148». */
-export function etiquetaDeModelos(modelos: string[] | null | undefined): string | null {
+/** Cómo se nombra el filtro de un corte: «solo GT148», «solo GT114 y GT148», «solo GT148 · BLK», «solo GT148 · revueltos (varios SKU)». */
+export function etiquetaDeModelos(modelos: string[] | null | undefined, color: string | null | undefined = null): string | null {
   const m = normalizarModelos(modelos);
   if (!m.length) return null;
-  if (m.length === 1) return `solo ${m[0]}`;
-  return `solo ${m.slice(0, -1).join(", ")} y ${m[m.length - 1]}`;
+  const base = m.length === 1 ? `solo ${m[0]}` : `solo ${m.slice(0, -1).join(", ")} y ${m[m.length - 1]}`;
+  const c = m.length === 1 ? normalizarColor(color) : null;
+  if (!c) return base;
+  return c === COLOR_REVUELTOS ? `${base} · revueltos (varios SKU)` : `${base} · ${c}`;
 }
 
 /**
@@ -124,11 +204,16 @@ export function contarMuestras(pendientes: { esMuestra?: boolean }[]): number {
   return pendientes.reduce((a, p) => a + (p.esMuestra === true ? 1 : 0), 0);
 }
 
-/** Dos filtros son el mismo corte: misma lista (o los dos sin filtro). */
-export function mismoFiltro(a: string[] | null | undefined, b: string[] | null | undefined): boolean {
+/** Dos filtros son el mismo corte: misma lista (o los dos sin filtro) y el mismo color (o los dos sin color). */
+export function mismoFiltro(
+  a: string[] | null | undefined,
+  b: string[] | null | undefined,
+  colorA: string | null | undefined = null,
+  colorB: string | null | undefined = null,
+): boolean {
   const x = normalizarModelos(a);
   const y = normalizarModelos(b);
-  return x.length === y.length && x.every((m, i) => m === y[i]);
+  return x.length === y.length && x.every((m, i) => m === y[i]) && normalizarColor(colorA) === normalizarColor(colorB);
 }
 
 /**

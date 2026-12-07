@@ -32,6 +32,8 @@ import {
   resumirRetenidos,
   type PendientesPorModelo,
   type ResumenRetenidos,
+  etiquetaDeModelos,
+  normalizarColor,
 } from "../tiktok/corte-modelos";
 import { mismoVendedor, nombreDeVendedor, partirPorVendedor, pedidosDeVendedor } from "../tiktok/externos";
 import { skusExternos } from "./tiktok-externos";
@@ -71,6 +73,7 @@ import {
   numerosPreparados,
   renglonesDeEtiqueta,
   numerarConGuardada,
+  ordenDeCorte,
   esFalloDeArmado,
   paquetesQueViajan,
   conRenglonesGuardados,
@@ -219,6 +222,8 @@ export interface ResultadoCorte {
   unido?: boolean;
   /** filtro de modelos con el que se hizo (corte por modelo); null = corte general */
   modelos?: string[] | null;
+  /** filtro de color dentro del modelo (corte por color); «(revueltos)» = los del modelo con varios SKU; null = sin color */
+  color?: string | null;
   /** de quién es el corte: null = el dueño, 'david' = el vendedor externo */
   vendedor?: string | null;
   /** true = corte de MUESTRAS: solo las muestras gratis (dueño, 22-oct-2026) */
@@ -423,20 +428,29 @@ export async function pendientesDeCorteFiltrados(
   vendedor: string | null = null,
   /** corte de MUESTRAS: solo las muestras gratis (dueño, 22-oct-2026) */
   soloMuestras = false,
-): Promise<{ pendientes: PendienteConFecha[]; todos: PendienteConFecha[]; modelos: string[]; muestras: boolean }> {
+  /** corte por COLOR dentro del modelo (dueño, 7-dic-2026): un color o «(revueltos)»; solo con UN modelo */
+  soloColor: string | null = null,
+): Promise<{ pendientes: PendienteConFecha[]; todos: PendienteConFecha[]; modelos: string[]; muestras: boolean; color: string | null }> {
   const todos = await pendientesDeCorte(db, accountId, vendedor);
   const modelos = normalizarModelos(soloModelos);
+  const color = colorDelFiltro(modelos, soloColor);
   const base = pedidosDeMuestras(todos, soloMuestras);
-  if (!modelos.length) return { pendientes: base, todos, modelos, muestras: soloMuestras };
+  if (!modelos.length) return { pendientes: base, todos, modelos, muestras: soloMuestras, color };
   const renglones = await renglonesLigerosDe(db, accountId, base);
-  const entran = pedidosDeSoloModelos(renglones, modelos);
-  return { pendientes: base.filter((p) => entran.has(p.orderId)), todos, modelos, muestras: soloMuestras };
+  const entran = pedidosDeSoloModelos(renglones, modelos, color);
+  return { pendientes: base.filter((p) => entran.has(p.orderId)), todos, modelos, muestras: soloMuestras, color };
+}
+
+/** El filtro de color solo vale con UN modelo; con varios o sin modelo se ignora. */
+function colorDelFiltro(modelos: string[], soloColor: unknown): string | null {
+  return modelos.length === 1 ? normalizarColor(soloColor) : null;
 }
 
 /** El aviso cuando el filtro no deja nada que cortar. */
-function sinPendientesCon(modelos: string[], soloMuestras: boolean, vendedor: string | null): string {
-  if (soloMuestras) return modelos.length ? `No hay muestras por despachar que sean solo de ${modelos.join(", ")}.` : "No hay muestras por despachar.";
-  if (modelos.length) return `No hay pedidos por despachar que sean solo de ${modelos.join(", ")}.`;
+function sinPendientesCon(modelos: string[], soloMuestras: boolean, vendedor: string | null, color: string | null = null): string {
+  const que = modelos.length ? (etiquetaDeModelos(modelos, color) ?? "").replace(/^solo /, "") : "";
+  if (soloMuestras) return modelos.length ? `No hay muestras por despachar que sean solo de ${que}.` : "No hay muestras por despachar.";
+  if (modelos.length) return `No hay pedidos por despachar que sean solo de ${que}.`;
   return vendedor ? `No hay pedidos de ${nombreDeVendedor(vendedor)} por despachar.` : "No hay pedidos por despachar.";
 }
 
@@ -550,6 +564,8 @@ export async function hacerCorte(
     vendedor?: string | null;
     /** corte de MUESTRAS: solo las muestras gratis; sin esto van revueltas con lo demás (dueño, 22-oct-2026) */
     soloMuestras?: boolean;
+    /** corte por COLOR dentro del modelo (dueño, 7-dic-2026): un color o «(revueltos)»; solo con UN modelo en `soloModelos` */
+    soloColor?: string | null;
   },
 ): Promise<ResultadoCorte> {
   const cliente = await clienteDeCuenta(admin, accountId, opciones.msDisponibles ?? MS_CORTE);
@@ -560,6 +576,7 @@ export async function hacerCorte(
   const filtro = opciones.soloPedidos ? new Set(opciones.soloPedidos) : null;
   let pendientes = filtro ? todos.filter((p) => filtro.has(p.orderId)) : todos;
   const soloModelos = normalizarModelos(opciones.soloModelos);
+  const soloColor = colorDelFiltro(soloModelos, opciones.soloColor);
   const soloMuestras = opciones.soloMuestras === true;
   if (!pendientes.length) throw new Error(sinPendientesCon([], false, vendedor));
 
@@ -583,11 +600,13 @@ export async function hacerCorte(
     // modelo de la lista; un paquete revuelto se va con el corte general.
     // Corte de MUESTRAS (22-oct-2026): solo las muestras gratis. La defensa
     // ya se decidió sobre TODOS; aquí solo se recorta lo que entra.
-    const porModelo = soloModelos.length ? pedidosDeSoloModelos(renglonesPorPedido, soloModelos) : null;
+    // Corte por COLOR (7-dic-2026): dentro del modelo, solo los de un SKU de
+    // ese color, o solo los revueltos del modelo (varios SKU).
+    const porModelo = soloModelos.length ? pedidosDeSoloModelos(renglonesPorPedido, soloModelos, soloColor) : null;
     const entran = new Set(pedidosDeMuestras(pendientes, soloMuestras).map((p) => p.orderId));
     if (porModelo) for (const id of [...entran]) if (!porModelo.has(id)) entran.delete(id);
     pendientes = pendientes.filter((p) => entran.has(p.orderId));
-    if (!pendientes.length) throw new Error(sinPendientesCon(soloModelos, soloMuestras, vendedor));
+    if (!pendientes.length) throw new Error(sinPendientesCon(soloModelos, soloMuestras, vendedor, soloColor));
     renglonesPorPedido = new Map([...renglonesPorPedido].filter(([id]) => entran.has(id)));
     automaticos = automaticos.filter((a) => entran.has(a.orderId));
     const lineasDelCorte = new Set([...renglonesPorPedido.values()].flat().map((r) => r.lineItemId));
@@ -893,6 +912,7 @@ export async function hacerCorte(
       cancelados,
       al3pl: { mandadas: 0, confirmadas: 0, paresConfirmados: 0, error: null, sinEndpoint: false },
       modelos: soloModelos.length ? soloModelos : null,
+      color: soloColor,
       vendedor,
       muestras: soloMuestras,
     };
@@ -921,6 +941,7 @@ export async function hacerCorte(
     sinExigirTiempo: opciones.unirAlDeHoy !== false && !vendedor,
     vendedor,
     muestras: soloMuestras,
+    color: soloColor,
   });
   let corte: { id: number };
   let numero: number;
@@ -987,6 +1008,8 @@ export async function hacerCorte(
         orden_paquetes: ORDEN_ACTUAL,
         // Corte por modelo: con qué filtro nació (null = general).
         modelos: soloModelos.length ? soloModelos : null,
+        // Corte por color dentro del modelo (7-dic-2026): color o «(revueltos)»; null = sin color.
+        color: soloColor,
         // De quién es (null = el dueño): un corte de David nunca se mezcla con uno del dueño.
         vendedor,
         // Corte de muestras: solo muestras gratis (dueño, 22-oct-2026).
@@ -1047,6 +1070,7 @@ export async function hacerCorte(
     al3pl,
     unido,
     modelos: soloModelos.length ? soloModelos : null,
+    color: soloColor,
     vendedor,
     muestras: soloMuestras,
   };
@@ -1063,14 +1087,14 @@ async function corteDeHoyQueContinua(
   orderIds: string[],
   /** filtro del corte que se está haciendo: solo se une a uno de hoy con el MISMO filtro */
   soloModelos: string[] = [],
-  opciones: { sinExigirTiempo?: boolean; vendedor?: string | null; muestras?: boolean } = {},
+  opciones: { sinExigirTiempo?: boolean; vendedor?: string | null; muestras?: boolean; color?: string | null } = {},
 ): Promise<{ id: number; numero: number; pedidos: number; pares: number; errores: { orderId: string; error: string }[] } | null> {
   const ahora = new Date();
   // Desde las 00:00 de hoy en México (UTC−6 fijo, como `diaMx`).
   const desde = new Date(`${diaMx(ahora.toISOString())}T06:00:00Z`).toISOString();
   const { data } = await admin
     .from("tiktok_cortes")
-    .select("id, numero, creado_en, pedidos, pares, errores, modelos, vendedor, muestras")
+    .select("id, numero, creado_en, pedidos, pares, errores, modelos, color, vendedor, muestras")
     .eq("account_id", accountId)
     .gte("creado_en", desde)
     .order("id", { ascending: false })
@@ -1079,9 +1103,10 @@ async function corteDeHoyQueContinua(
   // sus hojas son de un solo producto a propósito. Y un corte de David
   // nunca se une a uno del dueño: los despacha otra bodega.
   // Y un corte de muestras solo se une a otro de muestras (y uno normal a uno normal).
+  // Y un corte por color solo al de hoy del MISMO color (BLK con BLK, revueltos con revueltos).
   const cortes = ((data ?? []) as any[]).filter(
     (c) =>
-      mismoFiltro(c.modelos ?? null, soloModelos) &&
+      mismoFiltro(c.modelos ?? null, soloModelos, c.color ?? null, opciones.color ?? null) &&
       mismoVendedor(c.vendedor ?? null, opciones.vendedor ?? null) &&
       Boolean(c.muestras) === Boolean(opciones.muestras),
   );
@@ -1178,12 +1203,12 @@ const MS_CORTE_LUNES = 760_000;
 export async function hacerCorteLunes(
   admin: any,
   accountId: string,
-  opciones: { handover: OpcionesEnvio["handover"]; creadoPor?: string | null; sinDefensa?: boolean; soloModelos?: string[] | null; vendedor?: string | null; soloMuestras?: boolean },
+  opciones: { handover: OpcionesEnvio["handover"]; creadoPor?: string | null; sinDefensa?: boolean; soloModelos?: string[] | null; vendedor?: string | null; soloMuestras?: boolean; soloColor?: string | null },
 ): Promise<ResultadoCorteLunes> {
   const arranque = Date.now();
   // Corte por modelo o de muestras: las tandas se parten sobre lo que ENTRA con el filtro.
-  const { pendientes, modelos, muestras } = await pendientesDeCorteFiltrados(admin, accountId, opciones.soloModelos, opciones.vendedor ?? null, opciones.soloMuestras === true);
-  if (!pendientes.length) throw new Error(sinPendientesCon(modelos, muestras, opciones.vendedor ?? null));
+  const { pendientes, modelos, muestras, color } = await pendientesDeCorteFiltrados(admin, accountId, opciones.soloModelos, opciones.vendedor ?? null, opciones.soloMuestras === true, opciones.soloColor ?? null);
+  if (!pendientes.length) throw new Error(sinPendientesCon(modelos, muestras, opciones.vendedor ?? null, color));
 
   const { urgentes, resto } = partirEnTandas(pendientes);
 
@@ -1264,11 +1289,11 @@ export async function hacerCorteLunes(
 export async function hacerCorteAyer(
   admin: any,
   accountId: string,
-  opciones: { handover: OpcionesEnvio["handover"]; creadoPor?: string | null; sinDefensa?: boolean; soloModelos?: string[] | null; vendedor?: string | null; soloMuestras?: boolean },
+  opciones: { handover: OpcionesEnvio["handover"]; creadoPor?: string | null; sinDefensa?: boolean; soloModelos?: string[] | null; vendedor?: string | null; soloMuestras?: boolean; soloColor?: string | null },
 ): Promise<ResultadoCorteLunes> {
   // Corte por modelo o de muestras: las tandas se parten sobre lo que ENTRA con el filtro.
-  const { pendientes, modelos, muestras } = await pendientesDeCorteFiltrados(admin, accountId, opciones.soloModelos, opciones.vendedor ?? null, opciones.soloMuestras === true);
-  if (!pendientes.length) throw new Error(sinPendientesCon(modelos, muestras, opciones.vendedor ?? null));
+  const { pendientes, modelos, muestras, color } = await pendientesDeCorteFiltrados(admin, accountId, opciones.soloModelos, opciones.vendedor ?? null, opciones.soloMuestras === true, opciones.soloColor ?? null);
+  if (!pendientes.length) throw new Error(sinPendientesCon(modelos, muestras, opciones.vendedor ?? null, color));
 
   const { urgentes, resto, corte } = partirEnTandas(pendientes);
   if (!urgentes.length) {
@@ -1325,7 +1350,7 @@ export async function cargarCorte(admin: any, accountId: string, corteId: number
     .eq("id", corteId)
     .maybeSingle();
   if (!corte) throw new Error("Ese corte no existe.");
-  const orden: OrdenPaquetes = corte.orden_paquetes === "un-color" ? "un-color" : corte.orden_paquetes === "un-modelo" ? "un-modelo" : "bodega";
+  const orden: OrdenPaquetes = ordenDeCorte(corte.orden_paquetes);
 
   // Del pedido solo se ocupa el destinatario (no el `detalle` entero), y los
   // renglones se leen SOLO de los pedidos del corte, por tandas: antes se
@@ -1526,7 +1551,7 @@ const A6: [number, number] = [297.64, 419.53];
 /** Sube cuando cambia el estampado de la guía (invalida los PDF de corte guardados). */
 // 8 (5-oct-2026): el orden "un-color" cambió la numeración del corte #49 y
 // sus tomos guardados con la versión 7 traían los números viejos.
-const VERSION_ESTAMPA = 8;
+const VERSION_ESTAMPA = 10;
 
 /** Dónde va el estampado: abajo, pegado al borde (texto a la izquierda, código a la derecha). */
 const ESTAMPA = { margen: 5, tamano: 7, barrasAlto: 16, barrasAnchoMax: 120, porColumna: 3 };
@@ -2597,6 +2622,8 @@ export interface SimulacionCorte {
   endpoint3pl: string | null;
   /** filtro de modelo con el que se simuló (corte por modelo); vacío = general */
   modelos: string[];
+  /** filtro de color con el que se simuló (corte por color); null = sin color */
+  color?: string | null;
   /** cuántos pendientes (de TODOS, sin filtro) son de un solo modelo, por modelo */
   porModelo: PendientesPorModelo;
   /** true = se simuló un corte de MUESTRAS */
@@ -2609,11 +2636,12 @@ export async function simularCorte(
   soloModelos?: string[] | null,
   vendedor: string | null = null,
   soloMuestras = false,
+  soloColor: string | null = null,
 ): Promise<SimulacionCorte> {
   const cliente = await clienteDeCuenta(admin, accountId, 120_000);
   if (!cliente || !cliente.tienda.shopCipher) throw new Error("TikTok Shop no está conectado.");
 
-  const { pendientes, todos, modelos, muestras } = await pendientesDeCorteFiltrados(admin, accountId, soloModelos, vendedor, soloMuestras);
+  const { pendientes, todos, modelos, muestras, color } = await pendientesDeCorteFiltrados(admin, accountId, soloModelos, vendedor, soloMuestras, soloColor);
   const porModelo = pendientesPorModelo(await renglonesLigerosDe(admin, accountId, todos));
   // La misma defensa automática que aplicaría el corte, sin escribir nada.
   const { porPedido: renglonesSim, enDuda } = await renglonesConDefensa(admin, accountId, pendientes);
@@ -2681,6 +2709,7 @@ export async function simularCorte(
     salidasAl3pl: [...al3pl].map(([sku, pares]) => ({ sku, pares })).sort((a, b) => a.sku.localeCompare(b.sku, "es")),
     endpoint3pl: urlSalidasIndusther(),
     modelos,
+    color,
     muestras,
     porModelo,
   };
