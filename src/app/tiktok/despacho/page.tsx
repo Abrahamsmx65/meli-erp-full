@@ -35,7 +35,7 @@ export default async function Despacho({ searchParams }: { searchParams: Promise
   // se le pide `then`; así la consulta sale una sola vez para los dos usos.
   const consultaCortes = supabase
     .from("tiktok_cortes")
-    .select("id, numero, creado_en, pedidos, pares, handover, errores, modelos, vendedor, muestras")
+    .select("id, numero, creado_en, pedidos, pares, handover, errores, modelos, color, vendedor, muestras")
     .eq("account_id", cuenta.id);
   const cortesP = Promise.resolve(
     (vendedor ? consultaCortes.eq("vendedor", vendedor) : consultaCortes.is("vendedor", null))
@@ -55,7 +55,7 @@ export default async function Despacho({ searchParams }: { searchParams: Promise
     // Corte por modelo: cuántos pendientes son de un solo modelo, por modelo.
     pendientesP
       .then((p) => pendientesPorModeloDeCuenta(supabase, cuenta.id, p, vendedor))
-      .catch(() => ({ modelos: [], revueltos: { pedidos: 0, pares: 0 }, sinSku: 0 })),
+      .catch(() => ({ modelos: [], revueltos: { pedidos: 0, pares: 0 }, sinSku: 0, colores: [], revueltosDeModelo: [] })),
     // Preparados, cancelados DESPUÉS de entrar al corte (conservan su número
     // en la hoja) y los que TikTok ya tiene en camino o entregados (se fueron
     // con el repartidor; con solo la guía creada, AWAITING_COLLECTION, no).
@@ -107,6 +107,7 @@ export default async function Despacho({ searchParams }: { searchParams: Promise
     handover: c.handover,
     errores: c.errores ?? [],
     modelos: c.modelos ?? null,
+    color: c.color ?? null,
     muestras: c.muestras === true,
     preparados: avance === null ? null : (avance.get(Number(c.id))?.preparados ?? 0),
     cancelados: avance?.get(Number(c.id))?.cancelados ?? 0,

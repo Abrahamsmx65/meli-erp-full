@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { cuentaActiva } from "@/lib/datos/repos";
 import { calentarEtiquetasDelCorte, conCandadoDeCorte, ERROR_CORTE_EN_CURSO, hacerCorte, hacerCorteAyer, hacerCorteLunes, releerSinPrepararDeCortesRecientes } from "@/lib/servicios/tiktok-despacho";
 import { contarSinTiempo } from "@/lib/tiktok/lunes";
-import { normalizarModelos } from "@/lib/tiktok/corte-modelos";
+import { normalizarColor, normalizarModelos } from "@/lib/tiktok/corte-modelos";
 import { normalizarVendedor } from "@/lib/tiktok/externos";
 import { dispararEtiquetasYAnotar } from "@/lib/servicios/disparar-etiquetas";
 import { origenDeLaApp } from "@/lib/servicios/origen-app";
@@ -40,6 +40,8 @@ export async function POST(req: NextRequest) {
       sinDefensa: body?.sinDefensa === true,
       // Corte por MODELO: solo los paquetes de un solo modelo de esta lista.
       soloModelos: normalizarModelos(body?.soloModelos),
+      // Corte por COLOR dentro del modelo (7-dic-2026): un color o «(revueltos)».
+      soloColor: normalizarColor(body?.soloColor),
       // Corte de MUESTRAS: solo las muestras gratis (dueño, 22-oct-2026).
       soloMuestras: body?.soloMuestras === true,
       // De quién es el corte: null = el dueño; 'david' = los pedidos del vendedor externo.

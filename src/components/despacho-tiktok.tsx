@@ -7,7 +7,7 @@ import { Clock, Eye, FileText, PackageX, PauseCircle, Printer, RefreshCw, ScanLi
 import { agruparErrores } from "@/lib/tiktok/despacho";
 import { contarSinTiempo, hayQueSeguir } from "@/lib/tiktok/lunes";
 import { avanceDeTomos, tomosDeCorte } from "@/lib/tiktok/despacho";
-import { etiquetaDeModelos, normalizarModelos, type PendientesPorModelo, type ResumenRetenidos } from "@/lib/tiktok/corte-modelos";
+import { COLOR_REVUELTOS, etiquetaDeModelos, normalizarModelos, type PendientesPorModelo, type ResumenRetenidos } from "@/lib/tiktok/corte-modelos";
 import { textoTiempoPreparacion } from "@/lib/tiktok/tiempo-preparacion";
 import type { ResumenPlazos } from "@/lib/tiktok/plazos";
 import { cierresDeRondas, revisarSimulacion, type CierreDeCorte, type ModoCorte } from "@/lib/tiktok/revision-corte";
@@ -50,6 +50,8 @@ export interface CorteResumen {
   enviados?: number;
   /** filtro de modelos con el que nació (corte por modelo); null = corte general */
   modelos?: string[] | null;
+  /** filtro de color dentro del modelo (corte por color); «(revueltos)» = varios SKU del modelo; null = sin color */
+  color?: string | null;
   /** true = corte de MUESTRAS (solo muestras gratis) */
   muestras?: boolean;
   /** primera y última constancia de preparado (tiempo de preparación); null = nada preparado */
@@ -57,9 +59,9 @@ export interface CorteResumen {
   ultimaPrep?: string | null;
 }
 
-/** Cómo se nombra el filtro de un corte: «solo GT148», «solo muestras», «solo muestras de GT148». */
-function etiquetaDeCorte(modelos: string[] | null | undefined, muestras?: boolean | null): string | null {
-  const m = etiquetaDeModelos(modelos);
+/** Cómo se nombra el filtro de un corte: «solo GT148», «solo GT148 · BLK», «solo muestras», «solo muestras de GT148». */
+function etiquetaDeCorte(modelos: string[] | null | undefined, muestras?: boolean | null, color?: string | null): string | null {
+  const m = etiquetaDeModelos(modelos, color ?? null);
   if (!muestras) return m;
   return m ? `solo muestras de ${m.replace(/^solo /, "")}` : "solo muestras";
 }
@@ -177,6 +179,12 @@ export function DespachoTikTok({
   // corte toma solo los paquetes que son únicamente de esos modelos; los
   // revueltos se quedan para el corte general. Se apaga solo al terminar.
   const [soloModelos, setSoloModelos] = useState<string[]>([]);
+  // Corte por COLOR dentro del modelo (dueño, 7-dic-2026: «un corte de solo el
+  // GT148 pero en varios cortes separados, uno de cada color y luego otro de lo
+  // que viene revuelto de diferentes SKU; dos piezas de la misma talla no es
+  // revuelto»): con UN modelo marcado se elige un color (pedidos de un solo SKU
+  // de ese color) o «revueltos» (pedidos del modelo con varios SKU).
+  const [soloColor, setSoloColor] = useState<string | null>(null);
   // Corte de MUESTRAS (dueño, 22-oct-2026): solo las muestras gratis, para
   // darles prioridad cuando hay muchos pedidos. Apagado, van revueltas con
   // todo, como siempre. Se apaga solo al terminar.
@@ -220,8 +228,17 @@ export function DespachoTikTok({
   // en cuanto termina el corte; ver `calentarEtiquetas`).
   const [etiquetas, setEtiquetas] = useState<Record<number, { tomos: number; listos: number; completo: boolean; ocupado?: boolean; guiasSinBajar?: number }>>({});
   const calentando = useRef<Set<number>>(new Set());
-  /** cuántos pendientes entrarían con el filtro de modelo marcado */
-  const pendientesFiltrados = porModelo.modelos.filter((m) => soloModelos.includes(m.modelo)).reduce((a, m) => a + m.pedidos, 0);
+  /** el color solo aplica con UN modelo marcado */
+  const colorActivo = soloModelos.length === 1 ? soloColor : null;
+  /** los colores (pedidos de un solo SKU) y los revueltos del modelo marcado, para el selector de color */
+  const coloresDelModelo = soloModelos.length === 1 ? (porModelo.colores ?? []).filter((c) => c.modelo === soloModelos[0]) : [];
+  const revueltosDelModelo = soloModelos.length === 1 ? (porModelo.revueltosDeModelo ?? []).find((r) => r.modelo === soloModelos[0]) ?? null : null;
+  /** cuántos pendientes entrarían con el filtro de modelo (y color) marcado */
+  const pendientesFiltrados = colorActivo
+    ? colorActivo === COLOR_REVUELTOS
+      ? (revueltosDelModelo?.pedidos ?? 0)
+      : (coloresDelModelo.find((c) => c.color === colorActivo)?.pedidos ?? 0)
+    : porModelo.modelos.filter((m) => soloModelos.includes(m.modelo)).reduce((a, m) => a + m.pedidos, 0);
 
   /**
    * UN solo PDF con todas las etiquetas del corte. El servidor arma (y
@@ -431,6 +448,7 @@ export function DespachoTikTok({
     try {
       const parametros = new URLSearchParams();
       if (soloModelos.length) parametros.set("modelos", soloModelos.join(","));
+      if (colorActivo) parametros.set("color", colorActivo);
       if (soloMuestras) parametros.set("muestras", "1");
       if (vendedor) parametros.set("vendedor", vendedor);
       const r = await fetch(`/api/tiktok/cortes/simular${parametros.size ? `?${parametros}` : ""}`);
@@ -493,6 +511,14 @@ export function DespachoTikTok({
 
   function cambiarModelos(cambio: (s: string[]) => string[]) {
     setSoloModelos(cambio);
+    // El color es de UN modelo: al cambiar la lista se vuelve a elegir.
+    setSoloColor(null);
+    setSimulacion(null);
+    setErrorRevision(null);
+  }
+
+  function cambiarColor(color: string | null) {
+    setSoloColor((c) => (c === color ? null : color));
     setSimulacion(null);
     setErrorRevision(null);
   }
@@ -526,7 +552,7 @@ export function DespachoTikTok({
     const partes = [
       j.unido
         ? `Se unió al corte #${j.numero} (continuaba lo que se quedó por tiempo): ${j.pedidos} pedidos y ${j.pares} pares más, confirmados en TikTok.`
-        : `Corte #${j.numero}${etiquetaDeCorte(j.modelos, j.muestras) ? ` (${etiquetaDeCorte(j.modelos, j.muestras)})` : ""}: ${j.pedidos} pedidos, ${j.pares} pares confirmados en TikTok.`,
+        : `Corte #${j.numero}${etiquetaDeCorte(j.modelos, j.muestras, j.color) ? ` (${etiquetaDeCorte(j.modelos, j.muestras, j.color)})` : ""}: ${j.pedidos} pedidos, ${j.pares} pares confirmados en TikTok.`,
     ];
     if (j.publicados) partes.push(`${j.publicados} SKU republicados.`);
     if (j.dropOff) partes.push(`${j.dropOff} salieron como entrega en paquetería.`);
@@ -612,6 +638,7 @@ export function DespachoTikTok({
           handover,
           ...(modo ? { modo } : {}),
           ...(soloModelos.length ? { soloModelos } : {}),
+          ...(colorActivo ? { soloColor: colorActivo } : {}),
           ...(soloMuestras ? { soloMuestras: true } : {}),
           ...(vendedor ? { vendedor } : {}),
         });
@@ -686,6 +713,7 @@ export function DespachoTikTok({
       setSimulacion(null);
       setErrorRevision(null);
       setSoloModelos([]);
+      setSoloColor(null);
       setSoloMuestras(false);
       router.refresh();
     } catch (e) {
@@ -794,7 +822,7 @@ export function DespachoTikTok({
               {simulacion
                 ? (() => {
                     const rev = revisarSimulacion(simulacion, modo);
-                    const filtro = etiquetaDeCorte(simulacion.modelos, simulacion.muestras);
+                    const filtro = etiquetaDeCorte(simulacion.modelos, simulacion.muestras, simulacion.color);
                     const deTodo = rev.defensaDeTodoLoPendiente ? " (de todo lo pendiente)" : "";
                     const chips: { texto: string; tono: "critico" | "alerta" | "neutro" }[] = [];
                     if (rev.seCancelan) chips.push({ texto: `${rev.seCancelan} ${rev.seCancelan === 1 ? "se cancela" : "se cancelan"} por stock${deTodo}`, tono: "critico" });
@@ -986,7 +1014,7 @@ export function DespachoTikTok({
                   Solo estos modelos
                   {soloModelos.length ? (
                     <span className="ml-2 font-normal texto-2">
-                      {etiquetaDeModelos(soloModelos)} · {pendientesFiltrados} pedidos
+                      {etiquetaDeModelos(soloModelos, colorActivo)} · {pendientesFiltrados} pedidos
                     </span>
                   ) : null}
                 </span>
@@ -1028,6 +1056,59 @@ export function DespachoTikTok({
                   </span>
                 ) : null}
               </div>
+              {soloModelos.length === 1 && (coloresDelModelo.length || revueltosDelModelo) ? (
+                <div className="mt-3">
+                  <span className="text-xs font-semibold">
+                    Por color de {soloModelos[0]}
+                    <span className="ml-2 font-normal texto-2">
+                      {colorActivo ? "un corte solo de ese color" : "elige un color para cortarlo aparte, o deja todo el modelo junto"}
+                    </span>
+                  </span>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {coloresDelModelo.map((c) => {
+                      const marcado = colorActivo === c.color;
+                      return (
+                        <button
+                          key={c.color}
+                          type="button"
+                          disabled={ocupado || simulando}
+                          onClick={() => cambiarColor(c.color)}
+                          className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs disabled:opacity-60"
+                          style={{
+                            borderColor: marcado ? "var(--acento)" : "var(--grid)",
+                            background: marcado ? "var(--acento-suave)" : "transparent",
+                            color: marcado ? "var(--acento)" : "var(--ink-1)",
+                            fontWeight: marcado ? 600 : 400,
+                          }}
+                          aria-pressed={marcado}
+                          title={`${c.pedidos} pedidos de un solo SKU de ${c.modelo} ${c.color} (${c.pares} pares; dos pares del mismo SKU también entran)`}
+                        >
+                          <FotoModelo modelo={c.modelo} color={c.color} tamano={20} />
+                          {c.color} · {c.pedidos}
+                        </button>
+                      );
+                    })}
+                    {revueltosDelModelo ? (
+                      <button
+                        type="button"
+                        disabled={ocupado || simulando}
+                        onClick={() => cambiarColor(COLOR_REVUELTOS)}
+                        className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs disabled:opacity-60"
+                        style={{
+                          borderColor: colorActivo === COLOR_REVUELTOS ? "var(--acento)" : "var(--grid)",
+                          background: colorActivo === COLOR_REVUELTOS ? "var(--acento-suave)" : "transparent",
+                          color: colorActivo === COLOR_REVUELTOS ? "var(--acento)" : "var(--ink-1)",
+                          fontWeight: colorActivo === COLOR_REVUELTOS ? 600 : 400,
+                        }}
+                        aria-pressed={colorActivo === COLOR_REVUELTOS}
+                        title={`${revueltosDelModelo.pedidos} pedidos de ${soloModelos[0]} con dos o más SKU distintos (otra talla u otro color; ${revueltosDelModelo.pares} pares)`}
+                      >
+                        revueltos (varios SKU) · {revueltosDelModelo.pedidos}
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -1054,9 +1135,9 @@ export function DespachoTikTok({
               <div>
                 <div className="text-sm font-semibold">
                   Corte #{c.numero}
-                  {etiquetaDeCorte(c.modelos, c.muestras) ? (
+                  {etiquetaDeCorte(c.modelos, c.muestras, c.color) ? (
                     <span className="chip ml-2" style={{ background: "var(--acento-suave)", color: "var(--acento)" }}>
-                      {etiquetaDeCorte(c.modelos, c.muestras)}
+                      {etiquetaDeCorte(c.modelos, c.muestras, c.color)}
                     </span>
                   ) : null}
                   <span className="ml-2 text-xs font-normal texto-2">
