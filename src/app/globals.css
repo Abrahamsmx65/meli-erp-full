@@ -1277,65 +1277,89 @@
 }
 
 /* ==========================================================================
-   VIDRIO (Inicio, 6-dic-2026; dueño: «¿lo haces en Inicio?»). Estilo de
-   vidrio líquido SOLO en la pantalla que lleve <Pagina className="vidrio">:
-   detrás, manchas suaves de la paleta (arena, café, mostaza, terracota) para
-   que el vidrio tenga qué desenfocar; encima, tarjetas translúcidas con
-   desenfoque, borde claro arriba (la luz en el canto) y sombra larga. La
-   paleta crema/arena/café NO cambia. Las tablas quedan casi sólidas para que
-   los números se lean. Quien pide menos transparencia o más contraste ve las
-   tarjetas de siempre.
+   VIDRIO en TODO el ERP (7-dic-2026; dueño: «¿puedes ponerlo en todo el ERP?
+   quedó muy bien»; el 6-dic se probó solo en Inicio). El área de trabajo con
+   sesión lleva la clase `vidrio` (el <main> de Marco, en armazon.tsx):
+   detrás, manchas suaves de la paleta (arena, café, mostaza, terracota) que
+   se repiten cada 1,200 px para que las pantallas largas no se queden sin
+   fondo; encima, tarjetas translúcidas con el canto claro arriba y sombra
+   larga. La paleta crema/arena/café NO cambia.
+   SIN backdrop-filter a propósito: una tarjeta con ese filtro se vuelve la
+   caja de sus hijos `position: fixed` y atraparía las ventanas emergentes
+   que se dibujan dentro de una sección; y sobre manchas ya difusas el
+   desenfoque casi no se nota. Lo que flota (ventanas, menús, encabezados
+   fijos de tabla) queda SÓLIDO para que nada se transparente encima de
+   otra cosa. Quien pide menos transparencia o más contraste ve las tarjetas
+   de siempre. Las pantallas sin sesión y el login no lo llevan.
    ========================================================================== */
 @layer components {
-  .pagina.vidrio {
+  .vidrio {
     position: relative;
     isolation: isolate;
     /* un poco más firme: el texto tenue va sobre fondo teñido */
     --ink-muted: #6e5f51;
   }
-  .pagina.vidrio::before {
+  .vidrio::before {
     content: "";
     position: absolute;
-    inset: -1.5rem -1rem;
+    inset: 0;
     z-index: -1;
     pointer-events: none;
     /* las orillas se desvanecen: no se ve el recuadro del fondo */
     -webkit-mask-image:
       linear-gradient(to right, transparent, #000 5%, #000 95%, transparent),
-      linear-gradient(to bottom, transparent, #000 2rem, #000 calc(100% - 4rem), transparent);
+      linear-gradient(to bottom, transparent, #000 1.5rem, #000 calc(100% - 4rem), transparent);
     -webkit-mask-composite: source-in;
     mask-image:
       linear-gradient(to right, transparent, #000 5%, #000 95%, transparent),
-      linear-gradient(to bottom, transparent, #000 2rem, #000 calc(100% - 4rem), transparent);
+      linear-gradient(to bottom, transparent, #000 1.5rem, #000 calc(100% - 4rem), transparent);
     mask-composite: intersect;
+    /* Un mosaico de 1,200 px de alto que se repite hacia abajo; las manchas
+       viven dentro del mosaico para que la repetición no deje costura. */
     background:
-      radial-gradient(52rem 26rem at 6% 0%, rgba(200, 170, 140, 0.6), transparent 62%),
-      radial-gradient(40rem 24rem at 98% 4%, rgba(139, 102, 64, 0.3), transparent 62%),
-      radial-gradient(44rem 28rem at 72% 46%, rgba(211, 165, 46, 0.16), transparent 62%),
-      radial-gradient(42rem 28rem at 4% 70%, rgba(181, 82, 59, 0.12), transparent 62%),
-      radial-gradient(46rem 30rem at 90% 100%, rgba(200, 170, 140, 0.45), transparent 62%);
+      radial-gradient(52rem 24rem at 6% 12%, rgba(200, 170, 140, 0.62), transparent 62%),
+      radial-gradient(40rem 22rem at 98% 15%, rgba(139, 102, 64, 0.3), transparent 62%),
+      radial-gradient(44rem 22rem at 72% 46%, rgba(211, 165, 46, 0.16), transparent 62%),
+      radial-gradient(42rem 22rem at 4% 66%, rgba(181, 82, 59, 0.12), transparent 62%),
+      radial-gradient(46rem 22rem at 90% 84%, rgba(200, 170, 140, 0.48), transparent 62%);
+    background-size: 100% 1200px;
+    background-repeat: repeat-y;
   }
 
   .vidrio .tarjeta,
   .vidrio .cifras {
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.74), rgba(255, 255, 255, 0.54));
-    -webkit-backdrop-filter: blur(22px) saturate(170%);
-    backdrop-filter: blur(22px) saturate(170%);
     border: 1px solid rgba(255, 255, 255, 0.72);
-    border-radius: 18px;
+    border-radius: 16px;
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.95),
       0 1px 2px rgba(43, 33, 25, 0.04),
       0 14px 34px -14px rgba(43, 33, 25, 0.2);
   }
-  /* La barra de fechas es chica: vidrio más ligero y en píldora. */
-  .vidrio > .tarjeta:not(section) {
+  /* Una tarjeta dentro de otra no vuelve a levantar sombra larga. */
+  .vidrio .tarjeta .tarjeta {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 2px rgba(43, 33, 25, 0.05);
+    border-color: rgba(139, 102, 64, 0.12);
+  }
+  /* Lo que flota encima de otra cosa va sólido. */
+  .vidrio [role="dialog"] .tarjeta,
+  .vidrio dialog .tarjeta,
+  .vidrio dialog.tarjeta,
+  .vidrio .fixed .tarjeta,
+  .vidrio .tarjeta.fixed,
+  .vidrio .tarjeta.absolute,
+  .vidrio .tarjeta.sticky {
+    background: var(--surface-1);
+    border-color: var(--borde);
+  }
+  /* La barra de fechas es chica: en píldora. */
+  .vidrio .barra-filtro {
     border-radius: 999px;
     padding-inline: 1rem;
   }
   @media (max-width: 767px) {
-    .vidrio > .tarjeta:not(section) {
-      border-radius: 18px;
+    .vidrio .barra-filtro {
+      border-radius: 16px;
     }
   }
   .vidrio .seccion-cabeza {
@@ -1346,30 +1370,31 @@
       1px 0 0 rgba(139, 102, 64, 0.12),
       0 1px 0 rgba(139, 102, 64, 0.12);
   }
-  /* Tablas: el encabezado deja de ser franja sólida y los renglones llevan
-     un velo blanco para que las cifras no pierdan contraste. */
+  /* Tablas: el encabezado es FIJO al desplazar, así que su tono va sobre un
+     fondo sólido (si no, los renglones se verían pasar por debajo); los
+     renglones llevan un velo blanco para que las cifras no pierdan contraste. */
   .vidrio table.datos th {
-    background: rgba(139, 102, 64, 0.07);
+    background:
+      linear-gradient(rgba(139, 102, 64, 0.07), rgba(139, 102, 64, 0.07)),
+      var(--surface-1);
     border-bottom-color: rgba(139, 102, 64, 0.14);
   }
   .vidrio table.datos td {
     background: rgba(255, 255, 255, 0.34);
     border-bottom-color: rgba(139, 102, 64, 0.09);
   }
-  .vidrio input[type="date"] {
+  .vidrio .barra-filtro input[type="date"] {
     background: rgba(255, 255, 255, 0.6) !important;
     border-color: rgba(139, 102, 64, 0.18) !important;
   }
 
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-    .pagina.vidrio::before {
+    .vidrio::before {
       display: none;
     }
     .vidrio .tarjeta,
     .vidrio .cifras {
       background: var(--surface-1);
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
       border-color: var(--borde);
     }
     .vidrio table.datos th {
@@ -1377,6 +1402,17 @@
     }
     .vidrio table.datos td {
       background: transparent;
+    }
+  }
+  @media print {
+    .vidrio::before {
+      display: none;
+    }
+    .vidrio .tarjeta,
+    .vidrio .cifras {
+      background: #fff;
+      box-shadow: none;
+      border-color: var(--borde);
     }
   }
 }

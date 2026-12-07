@@ -145,7 +145,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
   const nombre = nombreDeRango(rango, hoy, inicioMes, nombreDelPeriodo(periodo));
 
   return (
-    <Pagina vivo={120_000} className="vidrio">
+    <Pagina vivo={120_000}>
       <Encabezado
         ceja={fechaLarga()}
         cejaFija

@@ -82,7 +82,7 @@ export function Marco({
       <MenuLateral abierto={abierto} cerrar={() => setAbierto(false)} rol={rol} />
       <div className="flex min-w-0 flex-1 flex-col">
         <BarraMovil abierto={abierto} alternar={() => setAbierto((v) => !v)} />
-        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
+        <main className="vidrio mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
       </div>
       {/* Invisible: mantiene vivo el latido mientras la app está abierta. */}
       <EstadoConexion oculto />

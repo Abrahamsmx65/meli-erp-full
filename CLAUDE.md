@@ -4337,3 +4337,11 @@ desde su propia carpeta con sus propias dependencias.
   tarda ~1.8 s en 90 días, así que `precalcularVentasTiempo` la deja
   guardada una vez al día y la pantalla la da por buena 6 horas; un rango
   más viejo que eso se lee a la medida.
+  **Desde el 7-dic-2026 el vidrio va en TODO el ERP** (dueño: «¿puedes
+  ponerlo en todo el ERP? quedó muy bien»): la clase `vidrio` vive en el
+  `<main>` de `Marco` (`armazon.tsx`), no en cada `<Pagina>`; las manchas se
+  repiten cada 1,200 px; las tarjetas van translúcidas SIN `backdrop-filter`
+  (ese filtro vuelve a la tarjeta la caja de sus hijos `fixed` y atraparía
+  las ventanas emergentes que se dibujan dentro de una sección); ventanas,
+  tarjetas flotantes y el encabezado fijo de las tablas quedan sólidos; al
+  imprimir, blanco. Las pantallas sin sesión y el login no lo llevan.

@@ -37,7 +37,7 @@ export function FiltroFechas({
   const activo = atajos.find((a) => a.desde === desde && a.hasta === hasta) ?? null;
 
   return (
-    <div className="tarjeta flex flex-wrap items-center gap-x-4 gap-y-2 p-3 text-sm">
+    <div className="tarjeta barra-filtro flex flex-wrap items-center gap-x-4 gap-y-2 p-3 text-sm">
       <span className="texto-2 shrink-0">Periodo</span>
       <AtajosFechas
         atajos={atajos.map((a) => ({ texto: a.texto, href: `${base}?desde=${a.desde}&hasta=${a.hasta}` }))}
