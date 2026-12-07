@@ -37,7 +37,9 @@ export function esPaqueteDeLote(p: Pick<PaqueteNumerado, "pares">): boolean {
 /**
  * Los lotes del corte: corridas de paquetes SEGUIDOS (en el orden del
  * corte) de un par del mismo SKU, con al menos `minimo` paquetes. Un
- * paquete cancelado corta la corrida: ya no se empaca.
+ * paquete cancelado después del corte ya no se empaca, pero NO parte el
+ * lote (dueño, 7-dic-2026: «puede ser un mismo lote de todo el SKU, no debe
+ * dividirse en varios lotes»): se salta y los demás siguen en el mismo.
  */
 export function detectarLotes(paquetes: PaqueteNumerado[], minimo = PAQUETES_POR_LOTE_MIN): Lote[] {
   const lotes: Lote[] = [];
@@ -57,10 +59,11 @@ export function detectarLotes(paquetes: PaqueteNumerado[], minimo = PAQUETES_POR
     actual = [];
   };
   for (const p of paquetes) {
-    const sigue = esPaqueteDeLote(p) && !p.cancelado && (!actual.length || actual[0].pares[0].sku === p.pares[0].sku);
+    if (p.cancelado) continue;
+    const sigue = esPaqueteDeLote(p) && (!actual.length || actual[0].pares[0].sku === p.pares[0].sku);
     if (!sigue) {
       cerrar();
-      if (esPaqueteDeLote(p) && !p.cancelado) actual = [p];
+      if (esPaqueteDeLote(p)) actual = [p];
       continue;
     }
     actual.push(p);
