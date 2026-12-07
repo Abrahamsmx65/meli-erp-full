@@ -339,6 +339,75 @@ function safeJson(t: string): unknown {
   }
 }
 
+/** Lo que contesta el multiget de MELI por cada id: `code` HTTP y el cuerpo. */
+export interface EnvolturaItem<T = unknown> {
+  code: number;
+  body: T;
+}
+
+/**
+ * MELI apagó el multiget `GET /items?ids=…` (7-dic-2026, en el correo del
+ * contenedor S281: «MELI 403 en /items: Resource deprecated - client no
+ * longer allowed to consume this resource», ResourceDeprecated, por cada
+ * tanda de 20). Se recuerda por instancia para no volver a chocar en cada
+ * llamada; `GET /items/{id}` sigue vivo y contesta lo mismo.
+ */
+let multigetDeprecado = false;
+
+/** Solo para pruebas. */
+export function reiniciarMultiget(): void {
+  multigetDeprecado = false;
+}
+
+function esDeprecado(err: unknown): boolean {
+  if (!(err instanceof MeliError)) return false;
+  const cuerpo = err.cuerpo as { error?: unknown; message?: unknown } | null | undefined;
+  return (
+    err.status === 403 &&
+    (cuerpo?.error === "ResourceDeprecated" || /deprecated/i.test(String(cuerpo?.message ?? err.message)))
+  );
+}
+
+/**
+ * Trae publicaciones por id con la MISMA forma que daba el multiget
+ * (`[{ code, body }]`, una envoltura por id, `code` 200 cuando vino):
+ * primero intenta `/items?ids=` de hasta 20 y, si MELI contesta que ese
+ * recurso ya no existe, se pasa a `/items/{id}` una por una (5 en vuelo)
+ * para esta y todas las llamadas siguientes del proceso. Un id que MELI
+ * rechaza (404, 403…) vuelve con su `code` y `body` = lo que contestó; uno
+ * que no se pudo pedir (red) vuelve con `code` 0, para que un solo tropiezo
+ * no tumbe la lista completa (el multiget sí se propaga, como antes).
+ */
+export async function traerItemsMeli<T = unknown>(
+  c: MeliClient,
+  ids: string[],
+  attributes?: string,
+): Promise<EnvolturaItem<T>[]> {
+  if (!ids.length) return [];
+  if (!multigetDeprecado) {
+    try {
+      const salida: EnvolturaItem<T>[] = [];
+      for (const grupo of trozos(ids, 20)) {
+        const r = await c.get<EnvolturaItem<T>[]>("/items", { ids: grupo.join(","), attributes });
+        salida.push(...(Array.isArray(r) ? r : []));
+      }
+      return salida;
+    } catch (err) {
+      if (!esDeprecado(err)) throw err;
+      multigetDeprecado = true;
+    }
+  }
+  return enLotes(ids, 5, async (id): Promise<EnvolturaItem<T>> => {
+    try {
+      const body = await c.get<T>(`/items/${encodeURIComponent(id)}`, { attributes });
+      return { code: 200, body };
+    } catch (err) {
+      if (err instanceof MeliError) return { code: err.status, body: err.cuerpo as T };
+      return { code: 0, body: null as T };
+    }
+  });
+}
+
 /**
  * Corre tareas en paralelo pero con la llave apretada.
  * MELI tumba las ráfagas grandes; 5 en vuelo es el punto dulce entre

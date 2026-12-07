@@ -610,6 +610,21 @@ guárdala numerada.
   consulta a ~1/s, así que la sincronización apunta lo no resuelto en
   `skus_pendientes` y `/api/meli/skus-pendientes` lo resuelve en segundo plano
   (se re-lanza solo). Nunca deducir un SKU: solo dato real de MELI.
+- **El MULTIGET de publicaciones (`GET /items?ids=…`, 20 por llamada) YA NO
+  EXISTE para esta app** (7-dic-2026; el correo del contenedor S281 traía
+  «MELI 403 en /items: {"message":"Resource deprecated - client no longer
+  allowed to consume this resource","error":"ResourceDeprecated"}» por cada
+  tanda de 20, y Lanzamientos daba las fotos de MELI por no revisadas). Toda
+  lectura de publicaciones por id va por `traerItemsMeli(cliente, ids,
+  attributes?)` en `meli/client.ts` (puro con pruebas en `items.test.ts`):
+  prueba el multiget una vez, y si MELI contesta ResourceDeprecated se pasa
+  a `GET /items/{id}` (5 en vuelo, mismos `attributes`) para el resto del
+  proceso, con la MISMA forma `[{ code, body }]` de antes (404 por id con su
+  `code`, red = `code` 0). Lo usan el catálogo (`traerItems` en
+  `meli/sync.ts`), Listados (`traerItemsCrudos`, calzado y fundas), las fotos
+  de MELI (`fotos-meli.ts`), la revisión de fotos de Lanzamientos
+  (`productos-nuevos-revisar.ts`) y las medidas de Costos de envío. Nunca
+  volver a llamar `/items?ids=` directo.
 - **Las órdenes también llegan sin SKU**: al contar ventas SIEMPRE hay que
   amarrar por item+variación contra el catálogo (`claveItem`, como hacen
   `obtenerVentas` y `recalcularDiaVentas`). Descartar renglones sin
@@ -3638,6 +3653,18 @@ guárdala numerada.
   como GT083 o «D»): entraban a lo general y como modelos del dueño. Cambiar
   el 5.3 % es cambiar `PARAMETROS_POR_OMISION.afiliadoPct`: mueve las dos
   pantallas.
+- **Las TARIFAS REALES de MELI para Números leen un índice que las lleva
+  adentro** (migración 0170, `ordenes_neto_tarifas_idx`: `(account_id, fecha)
+  include (estado, tipo_venta, total, total_comprador, neto, comision_mp,
+  envio_vendedor, isr_mp, iva_mp, pack_id, renglones)` solo para órdenes de UN
+  renglón, que son todas; 7-dic-2026, dueño: Números abría con tres avisos
+  «canceling statement due to statement timeout» de `meli_tarifas_por_modelo`,
+  `meli_neto_por_precio_modelo` y `meli_envio_por_modelo_tramo`): los tres
+  recorrían las 91 mil órdenes de 30 días leyendo el renglón completo con
+  `orden_cruda` y `pago_crudo` (~550 MB), 6.8 s cada uno y los tres a la vez.
+  Con el Index Only Scan: 125 ms. Un RPC nuevo sobre `ordenes_neto` que solo
+  necesite esas columnas debe filtrar igual (`jsonb_array_length(renglones) =
+  1`) para que lo tome.
 - **`publicidad_resumen_items` ya no ordena toda la historia** (migración 0165,
   índice `publicidad_diaria_cuenta_item_fecha_idx`): el correo de publicidad
   del 26-nov-2026 salió sin el calzado por «statement timeout»; sacaba el

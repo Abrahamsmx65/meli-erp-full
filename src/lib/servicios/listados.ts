@@ -15,7 +15,7 @@
  * De la base solo sale el amarre agrupador (modelo) -> item_ids, que la
  * sincronización ya mantiene en `skus`.
  */
-import { MeliClient, MeliError, enLotes, trozos } from "../meli/client";
+import { MeliClient, MeliError, traerItemsMeli } from "../meli/client";
 import { claveItem } from "../meli/sync";
 import { traerTodo, type DB } from "../datos/repos";
 
@@ -498,22 +498,18 @@ export async function traerItemsCrudos(
   let lotesFallidos = 0;
   if (!ids.length) return { items, lotesFallidos };
 
-  const respuestas = await enLotes(trozos(ids, 20), 5, async (grupo) => {
-    try {
-      return await c.get<{ code: number; body: ItemCrudo }[]>("/items", {
-        ids: grupo.join(","),
-      });
-    } catch {
-      lotesFallidos++;
-      return [] as { code: number; body: ItemCrudo }[];
-    }
-  });
+  let respuestas: { code: number; body: ItemCrudo }[] = [];
+  try {
+    respuestas = await traerItemsMeli<ItemCrudo>(c, ids);
+  } catch {
+    lotesFallidos++;
+  }
 
-  for (const lote of respuestas) {
-    for (const envoltura of lote ?? []) {
-      if (envoltura?.code === 200 && envoltura.body?.id) {
-        items.set(envoltura.body.id, envoltura.body);
-      }
+  for (const envoltura of respuestas) {
+    if (envoltura?.code === 200 && envoltura.body?.id) {
+      items.set(envoltura.body.id, envoltura.body);
+    } else if (envoltura?.code === 0) {
+      lotesFallidos++;
     }
   }
   return { items, lotesFallidos };

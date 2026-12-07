@@ -6,7 +6,7 @@
  *   ventas    -> unidades por SKU y por día de los últimos N días
  *   movimientos -> el historial que permite saber qué días estuvo agotado
  */
-import { MeliClient, enLotes, trozos } from "./client";
+import { MeliClient, enLotes, traerItemsMeli, trozos } from "./client";
 import type { OperacionStock, StockFull, VentaDiaria } from "../engine/types";
 
 // ---------------------------------------------------------------------------
@@ -230,25 +230,21 @@ export async function traerItems(
   let lotesFallidos = 0;
   if (!ids.length) return { items, lotesFallidos };
 
-  const grupos = trozos(ids, 20);   // /items?ids= acepta 20 por llamada
+  // `traerItemsMeli`: el multiget de 20 mientras MELI lo dio; desde el
+  // 7-dic-2026 (ResourceDeprecated) una publicación por llamada.
+  let respuestas: { code: number; body: ItemMeli }[] = [];
+  try {
+    respuestas = await traerItemsMeli<ItemMeli>(c, ids);
+  } catch {
+    // Un lote que truena no tumba el catálogo entero, pero sí se cuenta.
+    lotesFallidos++;
+  }
 
-  const respuestas = await enLotes(grupos, 5, async (grupo) => {
-    try {
-      return await c.get<{ code: number; body: ItemMeli }[]>("/items", {
-        ids: grupo.join(","),
-      });
-    } catch {
-      // Un lote que truena no tumba el catálogo entero, pero sí se cuenta.
+  for (const envoltura of respuestas) {
+    if (envoltura?.code === 200 && envoltura.body?.id) {
+      items.set(envoltura.body.id, envoltura.body);
+    } else if (envoltura?.code === 0) {
       lotesFallidos++;
-      return [] as { code: number; body: ItemMeli }[];
-    }
-  });
-
-  for (const lote of respuestas) {
-    for (const envoltura of lote ?? []) {
-      if (envoltura?.code === 200 && envoltura.body?.id) {
-        items.set(envoltura.body.id, envoltura.body);
-      }
     }
   }
 
