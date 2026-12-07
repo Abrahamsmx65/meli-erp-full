@@ -935,15 +935,20 @@ guárdala numerada.
   **Orden «lotes-juntos» desde el 7-dic-2026** (`ORDEN_ACTUAL`,
   `ordenDeCorte`, `paresDePaquete` en `tiktok/despacho.ts`; dueño, al ver el
   corte #187 solo GT148 · BLK: «¿por qué algunos no entran con su lote, si sí
-  podrían ir adentro?»): dentro de cada SKU van primero TODOS los paquetes
-  de un par y después los de dos o más pares, así el lote sale de una pieza;
+  podrían ir adentro?», y al ver el #188: «el chiste es que me des primero
+  todos los de lote sin partir y los que están a la mitad los pongas al
+  final»): dentro de cada modelo van primero TODOS los paquetes de un par
+  (por color y talla, lote tras lote) y hasta el final del modelo los de dos
+  o más pares, así ningún lote se parte;
   con «un-color» un paquete de 2 pares del mismo SKU caía por su pedido en
   medio y partía el lote de GT148-BLK-24 en seis, dejando sueltos (#153,
   #154) los de un par que quedaban entre dos de ellos. Los cortes de antes
   conservan su orden. Y el rango del lote va en la misma línea que «LOTE»
   (`dibujarLote` en `empaque-pdf.ts`): en la columna «#» se encimaba. El
-  #187 (nada preparado) se renumeró por SQL con el orden nuevo y
-  `VERSION_ESTAMPA` subió a 9 para que sus tomos se rearmaran.
+  #187 y el #188 (nada preparado) se renumeraron por SQL con el orden nuevo
+  (respaldo de la numeración vieja en `app_cache`
+  `tiktok:corte-{id}:numeracion-vieja`) y `VERSION_ESTAMPA` subió a 9 (y a
+  10 en la segunda vuelta) para que sus tomos se rearmaran.
   **Orden «un-color» desde el 5-oct-2026** (`ORDEN_ACTUAL`, `esDeUnColor`,
   `PaqueteNumerado.variosColores`; dueño: «cuando hago corte por modelo,
   aunque sea el mismo modelo, que se divida primero todo el color completo

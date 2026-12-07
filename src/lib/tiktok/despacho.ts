@@ -60,12 +60,13 @@ export function parsearCodigoDeHoja(codigo: string): { corte: number; numero: nu
  * color → talla), "un-modelo" el siguiente (primero lo de un solo modelo, al
  * final lo revuelto), "un-color" el del 5-oct-2026 (dentro del modelo,
  * primero los de un color) y "lotes-juntos" el del 7-dic-2026: dentro de
- * cada SKU van primero TODOS los paquetes de un par y después los de dos o
- * más, para que el lote salga de una pieza (dueño, al ver el corte #187:
- * «¿por qué algunos no entran con su lote, si sí podrían ir adentro?»: un
- * paquete de 2 pares en medio partía el lote de GT148-BLK-24 en seis y
- * dejaba sueltos los de 1 par que quedaban entre dos de ellos). Lo guarda el
- * corte al nacer.
+ * cada modelo van primero TODOS los paquetes de un par (por color y talla,
+ * lote tras lote) y hasta el final los de dos o más pares (dueño, al ver los
+ * cortes #187 y #188: «¿por qué algunos no entran con su lote, si sí podrían
+ * ir adentro?», «el chiste es que me des primero todos los de lote sin
+ * partir y los que están a la mitad los pongas al final»: un paquete de 2
+ * pares en medio partía el lote de GT148-BLK-24 en seis y dejaba sueltos los
+ * de 1 par que quedaban entre dos de ellos). Lo guarda el corte al nacer.
  */
 export type OrdenPaquetes = "bodega" | "un-modelo" | "un-color" | "lotes-juntos";
 
@@ -268,10 +269,11 @@ export function compararSku(a: string, b: string): number {
  * otro») además, DENTRO de cada modelo, van primero los paquetes de un solo
  * color (por color y talla) y al final los que mezclan colores del mismo
  * modelo; los revueltos de varios modelos siguen al final de todo. Con
- * "lotes-juntos" (desde el 7-dic-2026) además, dentro del mismo primer SKU,
- * van primero los paquetes de un par y luego los de más pares, para que el
- * lote no se parta. Con "bodega" (el de los cortes de antes) va todo en un
- * solo bloque, para que sus números sigan siendo los que ya se imprimieron.
+ * "lotes-juntos" (desde el 7-dic-2026) además, dentro de cada modelo, van
+ * primero TODOS los paquetes de un par (por color y talla: los lotes, uno
+ * tras otro) y hasta el final los de dos o más pares, para que ningún lote
+ * se parta. Con "bodega" (el de los cortes de antes) va todo en un solo
+ * bloque, para que sus números sigan siendo los que ya se imprimieron.
  */
 export function numerarPaquetes(
   paquetes: PaqueteDespacho[],
@@ -283,7 +285,8 @@ export function numerarPaquetes(
   }));
   const bloque = (p: PaqueteDespacho) => (orden !== "bodega" && !esDeUnModelo(p) ? 1 : 0);
   const primerSku = (p: PaqueteDespacho) => p.pares[0]?.sku ?? "";
-  const porPares = orden === "lotes-juntos" ? (a: PaqueteDespacho, b: PaqueteDespacho) => paresDePaquete(a) - paresDePaquete(b) || a.pares.length - b.pares.length : () => 0;
+  // Con "lotes-juntos": los de UN par antes que todos los de más pares (dentro del modelo y de su bloque de un color).
+  const porPares = orden === "lotes-juntos" ? (a: PaqueteDespacho, b: PaqueteDespacho) => Number(paresDePaquete(a) > 1) - Number(paresDePaquete(b) > 1) : () => 0;
   const comparar =
     orden === "un-color" || orden === "lotes-juntos"
       ? (a: PaqueteDespacho, b: PaqueteDespacho) => {
@@ -296,8 +299,8 @@ export function numerarPaquetes(
           return (
             partirSku(primerSku(a)).modelo.localeCompare(partirSku(primerSku(b)).modelo, "es") ||
             Number(!esDeUnColor(a)) - Number(!esDeUnColor(b)) ||
-            compararSku(primerSku(a), primerSku(b)) ||
             porPares(a, b) ||
+            compararSku(primerSku(a), primerSku(b)) ||
             a.orderId.localeCompare(b.orderId)
           );
         }

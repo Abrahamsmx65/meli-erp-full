@@ -1551,7 +1551,7 @@ const A6: [number, number] = [297.64, 419.53];
 /** Sube cuando cambia el estampado de la guía (invalida los PDF de corte guardados). */
 // 8 (5-oct-2026): el orden "un-color" cambió la numeración del corte #49 y
 // sus tomos guardados con la versión 7 traían los números viejos.
-const VERSION_ESTAMPA = 9;
+const VERSION_ESTAMPA = 10;
 
 /** Dónde va el estampado: abajo, pegado al borde (texto a la izquierda, código a la derecha). */
 const ESTAMPA = { margen: 5, tamano: 7, barrasAlto: 16, barrasAnchoMax: 120, porColumna: 3 };
