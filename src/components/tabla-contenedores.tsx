@@ -12,6 +12,9 @@ import { confirmar as preguntar } from "@/components/ui/confirmar";
 /** Miniaturas por renglón del contenedor; el resto se cuenta como «+N». */
 const FOTOS_POR_CONTENEDOR = 6;
 
+/** Orden alfabético con números naturales y sin distinguir mayúsculas. */
+const ORDEN_NATURAL = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
+
 /** Una foto por modelo + color, los que más cajas traen primero. */
 function fotosDeModelos(modelos: Contenedor["modelos"]) {
   return [...modelos].sort((a, b) => b.cajas - a.cajas);
@@ -778,11 +781,22 @@ function ContenidoContenedor({
   // El resto del pedido solo estorba; se enseña a mano cuando hay que
   // agregar un renglón que faltó.
   const enEsteAhora = (l: LineaContenido) => cajas[l.pedidoLineaId] ?? l.enEste;
-  const visibles = (lineas ?? []).filter(
-    (l) =>
-      (todoElPedido || enEsteAhora(l) > 0) &&
-      (!filtro || `${l.pedido} ${l.modelo} ${l.color} ${l.talla ?? ""}`.toUpperCase().includes(filtro)),
-  );
+  // Orden alfabético natural (dueño, 10-dic-2026, S281: «se puede ordenar
+  // alfabéticamente»): modelo → color → talla (23 antes de 24, 9 antes de 23)
+  // → pedido. Antes salían en el orden de la base, con las tallas revueltas.
+  const visibles = (lineas ?? [])
+    .filter(
+      (l) =>
+        (todoElPedido || enEsteAhora(l) > 0) &&
+        (!filtro || `${l.pedido} ${l.modelo} ${l.color} ${l.talla ?? ""}`.toUpperCase().includes(filtro)),
+    )
+    .sort(
+      (a, b) =>
+        ORDEN_NATURAL.compare(a.modelo, b.modelo) ||
+        ORDEN_NATURAL.compare(a.color, b.color) ||
+        ORDEN_NATURAL.compare(a.talla ?? "", b.talla ?? "") ||
+        ORDEN_NATURAL.compare(a.pedido, b.pedido),
+    );
   const fueraDelContenedor = (lineas ?? []).filter((l) => enEsteAhora(l) <= 0).length;
   const totalCajas = Object.values(cajas).reduce((a, b) => a + (Number(b) || 0), 0);
 
