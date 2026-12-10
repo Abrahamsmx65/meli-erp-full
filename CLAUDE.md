@@ -1130,6 +1130,21 @@ guárdala numerada.
   enseña («solo muestras») y solo se une al de hoy que también sea de
   muestras. Apagado (lo normal), las muestras salen revueltas con lo demás.
   Se apaga solo al terminar.
+  **CORTE DE LO QUE VENCE HOY** (`pedidosQueVencenHoy`, `contarVencenHoy` en
+  `tiktok/plazos.ts` puros con pruebas; `soloVencenHoy` en `hacerCorte` /
+  `hacerCorteLunes` / `hacerCorteAyer` / `simularCorte` /
+  `pendientesDeCorteFiltrados` y en el cuerpo de `POST /api/tiktok/cortes`
+  (`?venceHoy=1` en `/simular`); `tiktok_cortes.vence_hoy`, migración 0171;
+  botón «Corte vence hoy · N» junto al de muestras en Despacho; dueño,
+  10-dic-2026: «una opción en despacho para hacer corte solamente de lo que
+  vence hoy»): con el botón prendido, los tres cortes toman SOLO los pedidos
+  cuyo plazo de TikTok para confirmar (`vence_confirmar_en`) cae HOY en
+  México o YA VENCIÓ; lo que no tiene plazo leído NO entra (no se sabe cuándo
+  vence). Se combina con el filtro por modelo, por color y con el de
+  muestras; la defensa se decide sobre todos y se recorta, como en el corte
+  por modelo; el corte se guarda con `vence_hoy = true`, la lista lo enseña
+  («solo lo que vence hoy», «solo GT148 · vence hoy») y solo se une al de
+  hoy que también sea de vence hoy. Se apaga solo al terminar.
   **MODELOS RETENIDOS: una PREVENTA no entra a ningún corte**
   (`pedidosConModelos`, `resumirRetenidos` en `tiktok/corte-modelos.ts` puros
   con pruebas; `modelosRetenidos` / `guardarModelosRetenidos` /

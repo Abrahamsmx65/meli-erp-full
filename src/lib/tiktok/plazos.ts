@@ -101,6 +101,25 @@ export function resumirPlazos(pendientes: PendienteConPlazo[], ahora: Date = new
 }
 
 /**
+ * Los pendientes cuyo plazo de confirmación VENCE HOY (día de México) o YA
+ * VENCIÓ; sin filtro, todos. Un pedido sin plazo leído NO entra: no se sabe
+ * cuándo vence. Para el corte «solo lo que vence hoy» (dueño, 10-dic-2026).
+ */
+export function pedidosQueVencenHoy<T extends PendienteConPlazo>(pendientes: T[], soloVencenHoy: boolean, ahora: Date = new Date()): T[] {
+  if (!soloVencenHoy) return pendientes;
+  const hoy = diaMx(ahora.toISOString());
+  return pendientes.filter((p) => {
+    const t = p.venceConfirmarEn ? Date.parse(p.venceConfirmarEn) : NaN;
+    return Number.isFinite(t) && diaMx(new Date(t).toISOString()) <= hoy;
+  });
+}
+
+/** Cuántos pendientes vencen hoy o ya vencieron (lo que enseña el botón «Corte vence hoy»). */
+export function contarVencenHoy(pendientes: PendienteConPlazo[], ahora: Date = new Date()): number {
+  return pedidosQueVencenHoy(pendientes, true, ahora).length;
+}
+
+/**
  * Los pendientes por VENCIMIENTO: primero el plazo más próximo (lo vencido
  * al frente), los que no tienen plazo al final en su orden de llegada.
  * Para cuando los cortes se hagan por plazo.

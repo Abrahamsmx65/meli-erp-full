@@ -1,6 +1,6 @@
 import { clienteServidor } from "@/lib/supabase/server";
 import { contarMuestras } from "@/lib/tiktok/corte-modelos";
-import { resumirPlazos } from "@/lib/tiktok/plazos";
+import { contarVencenHoy, resumirPlazos } from "@/lib/tiktok/plazos";
 import { cuentaActiva } from "@/lib/datos/repos";
 import { avanceDeCortes, pendientesDeCorte, pendientesPartidos, tiemposDeCortes, pendientesPorModeloDeCuenta } from "@/lib/servicios/tiktok-despacho";
 import { rolDeSesion } from "@/lib/acceso/roles";
@@ -35,7 +35,7 @@ export default async function Despacho({ searchParams }: { searchParams: Promise
   // se le pide `then`; así la consulta sale una sola vez para los dos usos.
   const consultaCortes = supabase
     .from("tiktok_cortes")
-    .select("id, numero, creado_en, pedidos, pares, handover, errores, modelos, color, vendedor, muestras")
+    .select("id, numero, creado_en, pedidos, pares, handover, errores, modelos, color, vendedor, muestras, vence_hoy")
     .eq("account_id", cuenta.id);
   const cortesP = Promise.resolve(
     (vendedor ? consultaCortes.eq("vendedor", vendedor) : consultaCortes.is("vendedor", null))
@@ -109,6 +109,7 @@ export default async function Despacho({ searchParams }: { searchParams: Promise
     modelos: c.modelos ?? null,
     color: c.color ?? null,
     muestras: c.muestras === true,
+    venceHoy: c.vence_hoy === true,
     preparados: avance === null ? null : (avance.get(Number(c.id))?.preparados ?? 0),
     cancelados: avance?.get(Number(c.id))?.cancelados ?? 0,
     enviados: avance?.get(Number(c.id))?.enviados ?? 0,
@@ -146,6 +147,7 @@ export default async function Despacho({ searchParams }: { searchParams: Promise
       <DespachoTikTok
         pendientes={pendientes.length}
         muestrasPendientes={contarMuestras(pendientes)}
+        vencenHoyPendientes={contarVencenHoy(pendientes)}
         plazos={resumirPlazos(pendientes)}
         plazosRetenidos={pedidosRetenidos.length ? resumirPlazos(pedidosRetenidos) : null}
         cortes={cortes}
