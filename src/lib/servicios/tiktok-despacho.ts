@@ -1572,7 +1572,10 @@ const A6: [number, number] = [297.64, 419.53];
 /** Sube cuando cambia el estampado de la guía (invalida los PDF de corte guardados). */
 // 8 (5-oct-2026): el orden "un-color" cambió la numeración del corte #49 y
 // sus tomos guardados con la versión 7 traían los números viejos.
-const VERSION_ESTAMPA = 10;
+// 11 (10-dic-2026): el número de CORTE va estampado en cada guía, arriba de
+// los SKU y junto al número de pedido (dueño: «que salga el número de corte
+// al que pertenece este pedido»).
+const VERSION_ESTAMPA = 11;
 
 /** Dónde va el estampado: abajo, pegado al borde (texto a la izquierda, código a la derecha). */
 const ESTAMPA = { margen: 5, tamano: 7, barrasAlto: 16, barrasAnchoMax: 120, porColumna: 3 };
@@ -2031,7 +2034,9 @@ export async function pdfEtiquetasDelCorte(admin: any, accountId: string, corteI
     const escala = franjaDe > 0 && height > franjaDe ? (height - franjaDe) / height : 1;
     const anchoCodigo = anchoBarras(codigo, ESTAMPA.barrasAnchoMax, escala);
     dibujarBarras(pagina, codigo, Math.max(ESTAMPA.margen, derecha - anchoCodigo), ESTAMPA.margen + ESTAMPA.tamano + 2, anchoCodigo, ESTAMPA.barrasAlto, escala);
-    const numeroOrden = `Pedido ${p.orderId}`;
+    // El número de CORTE junto al pedido (dueño, 10-dic-2026): con varios
+    // cortes en la mesa, la guía dice de cuál es.
+    const numeroOrden = `Corte #${corte.numero} · Pedido ${p.orderId}`;
     pagina.drawText(numeroOrden, {
       x: Math.max(ESTAMPA.margen, derecha - fuente.widthOfTextAtSize(numeroOrden, 5.5)),
       y: ESTAMPA.margen,
@@ -2045,6 +2050,8 @@ export async function pdfEtiquetasDelCorte(admin: any, accountId: string, corteI
       pagina.drawText(r.texto, { x: ESTAMPA.margen, y, size: ESTAMPA.tamano, font: fuente, color: rgb(0, 0, 0) });
       y += ESTAMPA.tamano + 2;
     }
+    // Y arriba de los SKU, el corte al que pertenece el paquete (dueño, 10-dic-2026).
+    pagina.drawText(`CORTE #${corte.numero}`, { x: ESTAMPA.margen, y, size: ESTAMPA.tamano, font: fuente, color: rgb(0, 0, 0) });
   };
 
   // Un LOTE (muchos paquetes iguales de un par) lleva una hoja separadora
