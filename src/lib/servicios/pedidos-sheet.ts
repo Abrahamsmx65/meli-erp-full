@@ -39,6 +39,11 @@ export interface PedidoDelSheet {
    * esté en el sheet.
    */
   confirmado: string | null;
+  /**
+   * Columna "CBM": los m³ que la FÁBRICA declaró para el pedido completo
+   * (los pares de la columna Qtys). Vacía en los pedidos que aún no la tienen.
+   */
+  cbm?: number | null;
   fila: number;
 }
 
@@ -168,6 +173,15 @@ export function pedidosDeFilas(filas: Filas): { pedidos: PedidoDelSheet[]; ignor
   const ignorados: string[] = [];
   const vistos = new Set<string>();
   let fabrica: string | null = null;
+  // La columna de CBM se busca por su título; si no hay, es la quinta.
+  let colCbm = 4;
+  for (const f of filas) {
+    const i = f.findIndex((c) => /^cbm$/i.test(String(c ?? "").trim()));
+    if (i >= 0) {
+      colCbm = i;
+      break;
+    }
+  }
 
   filas.forEach((f, i) => {
     const primera = (f[0] ?? "").trim();
@@ -182,6 +196,7 @@ export function pedidosDeFilas(filas: Filas): { pedidos: PedidoDelSheet[]; ignor
       if (vistos.has(pedido)) return;
       vistos.add(pedido);
       const pares = Number(String(f[2] ?? "").replace(/[, ]/g, ""));
+      const cbm = Number(String(f[colCbm] ?? "").replace(/[, ]/g, ""));
       pedidos.push({
         pedido,
         fabrica,
@@ -189,6 +204,7 @@ export function pedidosDeFilas(filas: Filas): { pedidos: PedidoDelSheet[]; ignor
         pares: Number.isFinite(pares) && pares > 0 ? pares : null,
         embarque: (f[6] ?? "").trim() || null,
         confirmado: String(f[3] ?? "").trim() || null,
+        cbm: Number.isFinite(cbm) && cbm > 0 ? cbm : null,
         fila: i + 1,
       });
       return;
@@ -207,16 +223,16 @@ export function pedidosDeFilas(filas: Filas): { pedidos: PedidoDelSheet[]; ignor
 }
 
 /** Descarga la pestaña como CSV. Nunca requiere credenciales. */
-export async function descargarSheetPedidos(): Promise<string> {
+export async function descargarSheetPedidos(esperaMs = 20_000): Promise<string> {
   const { csv } = configuracionSheetPedidos();
 
   let respuesta: Response;
   try {
-    respuesta = await fetch(csv, { cache: "no-store", signal: AbortSignal.timeout(20_000) });
+    respuesta = await fetch(csv, { cache: "no-store", signal: AbortSignal.timeout(esperaMs) });
   } catch (err) {
     const e = err as Error;
     if (e.name === "TimeoutError" || e.name === "AbortError") {
-      throw new Error("Google Sheets no contestó en 20 segundos.");
+      throw new Error(`Google Sheets no contestó en ${Math.round(esperaMs / 1000)} segundos.`);
     }
     throw new Error(`No se pudo alcanzar Google Sheets: ${e.message}`);
   }

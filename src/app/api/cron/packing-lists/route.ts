@@ -4,6 +4,7 @@ import { sincronizarPackingListsDrive } from "@/lib/servicios/drive-packing";
 import { avisarContenedores } from "@/lib/servicios/avisos-contenedor";
 import { avisarSalud } from "@/lib/servicios/salud";
 import { recalcularCosteo } from "@/lib/servicios/costeo";
+import { leerMedidasDeDrive } from "@/lib/servicios/medidas-drive";
 import { cuentaActiva as cuentaYz } from "@/lib/yapanizcel/cuenta";
 import { cuentaAmazon } from "@/lib/servicios/amazon";
 import type { DB } from "@/lib/datos/repos";
@@ -45,7 +46,8 @@ export async function GET(req: NextRequest) {
   }
   if (!autorizado) return NextResponse.json({ error: "No autorizado." }, { status: 401 });
 
-  const finMs = Date.now() + 240_000;
+  const inicio = Date.now();
+  const finMs = inicio + 240_000;
   const { data: cuentas } = await admin.from("meli_accounts").select("id, nickname");
   const resultados: Record<string, unknown>[] = [];
   for (const c of cuentas ?? []) {
@@ -63,7 +65,12 @@ export async function GET(req: NextRequest) {
       const costeo = await recalcularCosteo(admin, c.id)
         .then((x) => ({ costeados: x.contenedores.filter((k) => k.cuenta).length }))
         .catch((err) => ({ error: (err as Error).message.slice(0, 200) }));
-      resultados.push({ cuenta: c.nickname, ...r, avisos, salud, costeo });
+      // Las medidas de caja de TODA la carpeta (también los embarques viejos
+      // que no se importan): con ellas Pendientes por enviar calcula sus CBM.
+      const medidas = await leerMedidasDeDrive(admin, c.id, { finMs: Math.max(Date.now() + 30_000, inicio + 280_000) }).catch((err) => ({
+        error: (err as Error).message.slice(0, 200),
+      }));
+      resultados.push({ cuenta: c.nickname, ...r, avisos, salud, costeo, medidas });
     } catch (err) {
       resultados.push({ cuenta: c.nickname, error: (err as Error).message.slice(0, 300) });
     }

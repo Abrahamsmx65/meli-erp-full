@@ -394,7 +394,36 @@ guárdala numerada.
   (caja de la proforma o medidas del mismo modelo + pares en un packing
   list; lo que no tiene medida se cuenta aparte), por fábrica y en total
   con ≈ contenedores de 68 m³. Un pedido sale de ahí cuando todo está en
-  contenedores.
+  contenedores. **Ninguna caja se queda «sin medida»** (`pedidos-china/
+  medidas-cajas.ts` puro con pruebas, `servicios/medidas-drive.ts`,
+  `cargarEstimador`; dueño, 10-dic-2026: «¿por qué no sabes calcular las
+  6,584 cajas sin medida? revisa PL históricos y todo lo que hay en el
+  Drive, no solo en el sistema; si las cajas cambian de cantidad de pares
+  multiplícalo para el aprox»): la pantalla solo miraba los packing lists
+  cargados al sistema (desde S250) y la caja con los MISMOS pares. Ahora el
+  cron diario de packing lists lee TODAS las hojas de la carpeta de Drive
+  (S227 en adelante, también los embarques viejos que no se importan y las
+  proformas con CBM; una vez por archivo, `app_cache` `medidas-cajas:v1`) y
+  cada caja se mide por niveles: (1) exacta = CBM de su proforma o caja del
+  mismo modelo y pares (sistema, proformas de cualquier pedido o Drive; el
+  embarque más nuevo manda); (2) «por pares» = mismo modelo con otros pares
+  por caja, m³ por par × pares (GT129 de 24 → de 48), contando el Excel de
+  costeo de la fábrica y sin las cajas de resto (22, 113 pares) si hay
+  cajas normales; (3) «parecidas» = modelo que nunca ha viajado: m³ por par
+  (mediana por modelo, grupo con ≥ 2 modelos) de su categoría de Productos
+  y costos → su fábrica + su categoría de MELI → su categoría de MELI (RPC
+  `categoria_meli_por_modelo`, migración 0172) → su fábrica → todo el
+  calzado. El CBM total suma todo y la ficha dice cuántas cajas y m³ son
+  estimados. Ese día: de 15,909 cajas, 10,505 exactas, 1,519 por pares y
+  3,885 parecidas; ~1,980 m³ ≈ 29 contenedores (la pantalla decía 1,276 m³
+  y 18.8). **Y el CBM del sheet de pedidos pendientes MANDA** (columna «CBM»,
+  lo declara la fábrica por pedido; `PedidoDelSheet.cbm`, `cbmDeclaradoDe`,
+  `cargarCbmDelSheet`; dueño, mismo día: «los que dice cuántos CBM son en el
+  pending orders sheet, ¿lo tomas de ahí?»): un pedido con CBM en el sheet
+  usa m³ del sheet ÷ sus pares × los pares pendientes, sin estimar nada, y
+  la tabla dice «(del sheet)»; el sheet se baja al abrir la pantalla (6 s) y
+  si Google no contesta se usa la última lectura guardada. Los pedidos sin
+  CBM en el sheet siguen por los niveles de arriba.
   **El BL de la misma carpeta de Drive es el NÚMERO DE CONTROL del
   contenedor** (`importar/bl.ts` puro con pruebas, `importar/texto-pdf.ts`
   con `unpdf`, `leerBlsDeContenedores` en `drive-packing.ts`, columnas
