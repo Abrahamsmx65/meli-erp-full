@@ -1347,6 +1347,14 @@ guárdala numerada.
   un corte, la pantalla pide los tomos en el fondo (`calentarEtiquetas`)
   para que ya estén guardados cuando se impriman. Vercel nunca sirve el
   archivo grande ni los tomos ya guardados.
+  **El NÚMERO DE CORTE va estampado en cada guía** (`estampar` en
+  `pdfEtiquetasDelCorte`, `VERSION_ESTAMPA` 11; dueño, 10-dic-2026: «donde
+  sale el SKU de cada producto, arriba también que salga, o al lado del
+  número de pedido, el número de corte al que pertenece este pedido»): una
+  línea «CORTE #188» arriba de los renglones de SKU, a la izquierda, y el
+  pie de la derecha dice «Corte #188 · Pedido 5876…». Con varios cortes en
+  la mesa la guía dice de cuál es. Los tomos guardados con la versión 10 se
+  rearman solos.
   **El código del pedido en la guía va alineado a los puntos de la térmica**
   (`moduloParaTermica`, `alPuntoDeImpresora` en `etiquetas/code128.ts`;
   `VERSION_ESTAMPA` 7; dueño, 22-sep-2026: «a veces sale borroso el código
