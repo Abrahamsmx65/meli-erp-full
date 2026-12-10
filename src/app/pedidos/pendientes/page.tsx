@@ -20,9 +20,10 @@ function dinero(x: number | null, m: string | null): string {
 }
 
 /** Qué tanto del CBM es medida real y qué tanto estimación. */
-function notaCbm(t: { cajas: number; cajasPorPares: number; cajasParecidas: number; cajasSinMedida: number; cbmEstimado: number }): string {
+function notaCbm(t: { cajas: number; cajasPorPares: number; cajasParecidas: number; cajasSinMedida: number; cbmEstimado: number; pedidosDelSheet: number; cbmDelSheet: number }): string {
   const estimadas = t.cajasPorPares + t.cajasParecidas;
   const partes: string[] = [];
+  if (t.pedidosDelSheet) partes.push(`${n(t.pedidosDelSheet)} pedidos con el CBM del sheet (${n(t.cbmDelSheet)} m³)`);
   if (estimadas) partes.push(`${n(estimadas)} cajas estimadas (${n(t.cbmEstimado)} m³)`);
   if (t.cajasSinMedida) partes.push(`${n(t.cajasSinMedida)} sin medida`);
   return partes.length ? partes.join(" · ") : "Todas las cajas con su medida";
@@ -156,6 +157,12 @@ export default async function PendientesPorEnviar() {
                   <td className="num cifra">{dinero(p.dineroPendiente, p.moneda)}</td>
                   <td className="num cifra">
                     {p.cbmPendiente ? p.cbmPendiente.toFixed(2) : "—"}
+                    {p.cbmDelSheet ? (
+                      <span className="texto-tenue text-[11px]" title="CBM que la fábrica declaró en el sheet de pedidos pendientes">
+                        {" "}
+                        (del sheet)
+                      </span>
+                    ) : null}
                     {p.cajasPorPares ? (
                       <span className="texto-tenue text-[11px]" title="Mismo modelo con otros pares por caja: m³ por par × pares de esta caja">
                         {" "}

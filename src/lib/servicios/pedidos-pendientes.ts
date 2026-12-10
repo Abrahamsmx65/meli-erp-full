@@ -17,6 +17,10 @@
  *   viajó con otros pares por caja, m³ por par × pares («por pares»); y si
  *   nunca ha viajado, el m³ por par de su categoría, su fábrica o todo el
  *   calzado («parecidas»). Lo estimado se cuenta aparte y se dice.
+ *   PERO si el sheet de pedidos pendientes trae el CBM del pedido (columna
+ *   «CBM», lo declara la fábrica), ESE manda: m³ del sheet ÷ sus pares × los
+ *   pares pendientes (dueño, 10-dic-2026: «los que dice cuántos CBM son en
+ *   el pending orders sheet, ¿lo tomas de ahí?»).
  *
  * Motor puro (`resumirPendientes`) + lectura de la base (`cargarPendientes`).
  */
@@ -33,6 +37,8 @@ import {
 } from "../pedidos-china/medidas-cajas";
 import { CLAVE_MEDIDAS_DRIVE, type MedidasDeDrive } from "./medidas-drive";
 import { numeroDeEmbarque } from "./drive-packing";
+import { canonizar } from "../importar/sku";
+import { descargarSheetPedidos, leerCsv, pedidosDeFilas, type FaltantesSheet, type PedidoDelSheet } from "./pedidos-sheet";
 
 export { claveMedida };
 
@@ -88,6 +94,8 @@ export interface PedidoPendiente {
   /** dinero de lo pendiente, en `moneda`; null si algún renglón no tiene precio */
   dineroPendiente: number | null;
   cbmPendiente: number;
+  /** el CBM sale del sheet de pedidos pendientes (lo declaró la fábrica) */
+  cbmDelSheet: boolean;
   cbmEstimado: number;
   /** cajas medidas por los pares (mismo modelo, otra caja) */
   cajasPorPares: number;
@@ -107,6 +115,9 @@ export interface TotalesPendientes {
   sinMoneda: number;
   pedidosSinPrecio: number;
   cbm: number;
+  /** pedidos cuyo CBM declaró la fábrica en el sheet, y sus m³ */
+  pedidosDelSheet: number;
+  cbmDelSheet: number;
   /** la parte del CBM que sale de una estimación (por pares o parecidas) */
   cbmEstimado: number;
   cajasPorPares: number;
@@ -137,12 +148,22 @@ function valorDeLinea(l: LineaBase): number | null {
 /** m³ de una caja de ese modelo con esos pares, de las medidas de packing lists. */
 export type MedidasPorCaja = Map<string, number>;
 
+/** CBM que la fábrica declaró por pedido en el sheet de pendientes (clave canónica). */
+export type CbmDeclarado = Map<string, { cbm: number; pares: number | null }>;
+
+export function cbmDeclaradoDe(sheet: PedidoDelSheet[]): CbmDeclarado {
+  const m: CbmDeclarado = new Map();
+  for (const p of sheet) if (p.cbm && p.cbm > 0) m.set(canonizar(p.pedido), { cbm: p.cbm, pares: p.pares });
+  return m;
+}
+
 export function resumirPendientes(
   pedidos: PedidoBase[],
   lineas: LineaBase[],
   asignadas: Map<string, number>,
   medidas: MedidasPorCaja | Estimador,
   ahora = Date.now(),
+  declarado: CbmDeclarado = new Map(),
 ): ResumenPendientes {
   const estimador = medidas instanceof Map ? estimadorDeCajas(medidas) : medidas;
   const porPedido = new Map<string, LineaBase[]>();
@@ -167,10 +188,12 @@ export function resumirPendientes(
     let porPares = 0;
     let parecidas = 0;
     let sinMedida = 0;
+    let paresPedido = 0;
     const fabrica = perfilDeProveedor(p.proveedor)?.nombre ?? p.proveedor ?? "Sin fábrica";
     const renglones: PendienteRenglon[] = [];
     for (const l of ls) {
       cajas += l.cajas;
+      paresPedido += l.pares;
       const pend = Math.max(0, l.cajas - (asignadas.get(l.id) ?? 0));
       const v = valorDeLinea(l);
       if (v == null) sinPrecio = true;
@@ -190,6 +213,18 @@ export function resumirPendientes(
       renglones.push({ modelo: l.modelo, color: l.color, talla: l.talla, cajasPendientes: pend, paresPendientes: pares });
     }
     if (!cajasPend) continue;
+    // El CBM que la fábrica declaró en el sheet manda sobre toda estimación:
+    // m³ por par del pedido × los pares que faltan (nunca más que el pedido).
+    const d = declarado.get(canonizar(p.pedido));
+    const baseSheet = d ? d.pares || paresPedido : 0;
+    const delSheet = !!d && baseSheet > 0;
+    if (d && delSheet) {
+      cbm = d.cbm * Math.min(1, paresPend / baseSheet);
+      cbmEstimado = 0;
+      porPares = 0;
+      parecidas = 0;
+      sinMedida = 0;
+    }
     // Escalar al importe de la proforma cuando todo tiene precio.
     const factor = !sinPrecio && p.importe && valorTotal > 0 ? p.importe / valorTotal : 1;
     const fecha = p.fecha;
@@ -207,6 +242,7 @@ export function resumirPendientes(
       paresPendientes: paresPend,
       dineroPendiente: sinPrecio ? null : Math.round(valorPend * factor * 100) / 100,
       cbmPendiente: Math.round(cbm * 1000) / 1000,
+      cbmDelSheet: delSheet,
       cbmEstimado: Math.round(cbmEstimado * 1000) / 1000,
       cajasPorPares: porPares,
       cajasParecidas: parecidas,
@@ -217,12 +253,16 @@ export function resumirPendientes(
   salida.sort((a, b) => a.fabrica.localeCompare(b.fabrica) || b.pedido.localeCompare(a.pedido, "en", { numeric: true }));
 
   const fabricas = new Map<string, ResumenPendientes["porFabrica"][number]>();
-  const t: TotalesPendientes = { pedidos: 0, cajas: 0, pares: 0, usd: 0, rmb: 0, sinMoneda: 0, pedidosSinPrecio: 0, cbm: 0, cbmEstimado: 0, cajasPorPares: 0, cajasParecidas: 0, cajasSinMedida: 0, contenedores: 0 };
+  const t: TotalesPendientes = { pedidos: 0, cajas: 0, pares: 0, usd: 0, rmb: 0, sinMoneda: 0, pedidosSinPrecio: 0, cbm: 0, pedidosDelSheet: 0, cbmDelSheet: 0, cbmEstimado: 0, cajasPorPares: 0, cajasParecidas: 0, cajasSinMedida: 0, contenedores: 0 };
   for (const p of salida) {
     t.pedidos++;
     t.cajas += p.cajasPendientes;
     t.pares += p.paresPendientes;
     t.cbm += p.cbmPendiente;
+    if (p.cbmDelSheet) {
+      t.pedidosDelSheet++;
+      t.cbmDelSheet += p.cbmPendiente;
+    }
     t.cbmEstimado += p.cbmEstimado;
     t.cajasPorPares += p.cajasPorPares;
     t.cajasParecidas += p.cajasParecidas;
@@ -247,6 +287,7 @@ export function resumirPendientes(
   t.rmb = Math.round(t.rmb * 100) / 100;
   t.cbm = Math.round(t.cbm * 100) / 100;
   t.cbmEstimado = Math.round(t.cbmEstimado * 100) / 100;
+  t.cbmDelSheet = Math.round(t.cbmDelSheet * 100) / 100;
   t.contenedores = Math.round((t.cbm / CBM_CONTENEDOR) * 10) / 10;
 
   return {
@@ -331,7 +372,23 @@ export async function cargarPendientes(db: DB, accountId: string): Promise<Resum
   const asignadas = new Map<string, number>();
   for (const a of asignadasRaw) asignadas.set(a.pedido_linea_id, (asignadas.get(a.pedido_linea_id) ?? 0) + (Number(a.cajas) || 0));
 
-  return resumirPendientes(pedidos, lineas, asignadas, await cargarEstimador(db, accountId));
+  const [estimador, declarado] = await Promise.all([cargarEstimador(db, accountId), cargarCbmDelSheet(db, accountId)]);
+  return resumirPendientes(pedidos, lineas, asignadas, estimador, Date.now(), declarado);
+}
+
+/**
+ * El CBM por pedido del sheet de pendientes: se baja en el momento (es un CSV
+ * chico) y, si Google no contesta rápido, se usa la última lectura guardada
+ * (`app_cache` `pedidos-sheet`). Sin ninguna de las dos, se estima todo.
+ */
+async function cargarCbmDelSheet(db: DB, accountId: string): Promise<CbmDeclarado> {
+  try {
+    return cbmDeclaradoDe(pedidosDeFilas(leerCsv(await descargarSheetPedidos(6_000))).pedidos);
+  } catch {
+    const { data } = await db.from("app_cache").select("datos").eq("account_id", accountId).eq("clave", "pedidos-sheet").maybeSingle();
+    const g = (data?.datos ?? null) as FaltantesSheet | null;
+    return cbmDeclaradoDe([...(g?.cargados ?? []), ...(g?.faltan ?? [])]);
+  }
 }
 
 /**

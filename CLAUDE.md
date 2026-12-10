@@ -416,7 +416,14 @@ guárdala numerada.
   calzado. El CBM total suma todo y la ficha dice cuántas cajas y m³ son
   estimados. Ese día: de 15,909 cajas, 10,505 exactas, 1,519 por pares y
   3,885 parecidas; ~1,980 m³ ≈ 29 contenedores (la pantalla decía 1,276 m³
-  y 18.8).
+  y 18.8). **Y el CBM del sheet de pedidos pendientes MANDA** (columna «CBM»,
+  lo declara la fábrica por pedido; `PedidoDelSheet.cbm`, `cbmDeclaradoDe`,
+  `cargarCbmDelSheet`; dueño, mismo día: «los que dice cuántos CBM son en el
+  pending orders sheet, ¿lo tomas de ahí?»): un pedido con CBM en el sheet
+  usa m³ del sheet ÷ sus pares × los pares pendientes, sin estimar nada, y
+  la tabla dice «(del sheet)»; el sheet se baja al abrir la pantalla (6 s) y
+  si Google no contesta se usa la última lectura guardada. Los pedidos sin
+  CBM en el sheet siguen por los niveles de arriba.
   **El BL de la misma carpeta de Drive es el NÚMERO DE CONTROL del
   contenedor** (`importar/bl.ts` puro con pruebas, `importar/texto-pdf.ts`
   con `unpdf`, `leerBlsDeContenedores` en `drive-packing.ts`, columnas
