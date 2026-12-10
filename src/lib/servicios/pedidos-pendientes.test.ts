@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { claveMedida, resumirPendientes, type LineaBase, type PedidoBase } from "./pedidos-pendientes";
+import { armarEstimador } from "../pedidos-china/medidas-cajas";
 
 const ped = (o: Partial<PedidoBase>): PedidoBase => ({
   id: "p1", pedido: "IN10184", proveedor: "Huaian Tengchuang Footwear Co., Ltd.", moneda: "USD",
@@ -40,5 +41,32 @@ describe("resumirPendientes: lo que falta por subir a un contenedor", () => {
   it("un pedido que ya subió completo a contenedores no aparece", () => {
     const r = resumirPendientes([ped({})], [lin({})], new Map([["l1", 22]]), new Map());
     expect(r.pedidos).toEqual([]);
+  });
+
+  it("lo que no tiene su caja exacta se estima por pares o con cajas parecidas, y se cuenta aparte", () => {
+    const e = armarEstimador(
+      [
+        { modelo: "GT129", paresPorCaja: 24, m3: 0.072, orden: 268 }, // 3 L por par
+        { modelo: "GT400", paresPorCaja: 24, m3: 0.048, orden: 270 }, // 2 L por par
+        { modelo: "GT401", paresPorCaja: 24, m3: 0.048, orden: 270 },
+      ],
+      { fabricas: [["GT400", "FABRICA X"], ["GT401", "FABRICA X"]] },
+    );
+    const r = resumirPendientes(
+      [ped({ proveedor: "FABRICA X" })],
+      [
+        lin({ id: "a", modelo: "GT129", paresPorCaja: 24, cajas: 10, pares: 240 }), // exacta
+        lin({ id: "b", modelo: "GT129", paresPorCaja: 48, cajas: 10, pares: 480 }), // por pares: el doble
+        lin({ id: "c", modelo: "GT999", paresPorCaja: 48, cajas: 5, pares: 240 }), // nuevo: su fábrica
+      ],
+      new Map(),
+      e,
+    );
+    const p = r.pedidos[0];
+    expect(p).toMatchObject({ cajasPendientes: 25, cajasPorPares: 10, cajasParecidas: 5, cajasSinMedida: 0 });
+    expect(p.cbmPendiente).toBeCloseTo(10 * 0.072 + 10 * 0.144 + 5 * 0.096, 3);
+    expect(p.cbmEstimado).toBeCloseTo(10 * 0.144 + 5 * 0.096, 3);
+    expect(r.totales).toMatchObject({ cajasPorPares: 10, cajasParecidas: 5, cajasSinMedida: 0 });
+    expect(r.porFabrica[0].cajasEstimadas).toBe(15);
   });
 });

@@ -19,6 +19,15 @@ function dinero(x: number | null, m: string | null): string {
   return `${m === "RMB" ? "¥" : "$"}${s}${m ? ` ${m}` : " (moneda ?)"}`;
 }
 
+/** Qué tanto del CBM es medida real y qué tanto estimación. */
+function notaCbm(t: { cajas: number; cajasPorPares: number; cajasParecidas: number; cajasSinMedida: number; cbmEstimado: number }): string {
+  const estimadas = t.cajasPorPares + t.cajasParecidas;
+  const partes: string[] = [];
+  if (estimadas) partes.push(`${n(estimadas)} cajas estimadas (${n(t.cbmEstimado)} m³)`);
+  if (t.cajasSinMedida) partes.push(`${n(t.cajasSinMedida)} sin medida`);
+  return partes.length ? partes.join(" · ") : "Todas las cajas con su medida";
+}
+
 /**
  * Pedidos pendientes por enviar: lo pedido a China que todavía no está en
  * ningún contenedor, con su dinero y sus CBM aproximados. Un pedido sale de
@@ -52,7 +61,7 @@ export default async function PendientesPorEnviar() {
         <Ficha
           titulo="CBM aprox."
           valor={t.cbm.toLocaleString("es-MX", { maximumFractionDigits: 1 })}
-          nota={t.cajasSinMedida ? `${n(t.cajasSinMedida)} cajas sin medida` : "Todas las cajas con medida"}
+          nota={notaCbm(t)}
           tono={t.cajasSinMedida ? "alerta" : "neutro"}
         />
         <Ficha titulo="Contenedores" valor={`≈ ${t.contenedores}`} nota={`De ${CBM_CONTENEDOR} m³ (40' HQ)`} />
@@ -91,6 +100,7 @@ export default async function PendientesPorEnviar() {
                   <td className="num cifra">{dinero(f.dinero, f.moneda)}</td>
                   <td className="num cifra">
                     {f.cbm.toFixed(1)}
+                    {f.cajasEstimadas ? <span className="texto-tenue text-[11px]"> ({n(f.cajasEstimadas)} cajas estimadas)</span> : null}
                     {f.cajasSinMedida ? <span className="texto-tenue text-[11px]"> (+{n(f.cajasSinMedida)} cajas sin medida)</span> : null}
                   </td>
                 </tr>
@@ -146,6 +156,18 @@ export default async function PendientesPorEnviar() {
                   <td className="num cifra">{dinero(p.dineroPendiente, p.moneda)}</td>
                   <td className="num cifra">
                     {p.cbmPendiente ? p.cbmPendiente.toFixed(2) : "—"}
+                    {p.cajasPorPares ? (
+                      <span className="texto-tenue text-[11px]" title="Mismo modelo con otros pares por caja: m³ por par × pares de esta caja">
+                        {" "}
+                        ({n(p.cajasPorPares)} por pares)
+                      </span>
+                    ) : null}
+                    {p.cajasParecidas ? (
+                      <span className="texto-tenue text-[11px]" title="Modelo que nunca ha viajado: m³ por par de su categoría o su fábrica × pares de la caja">
+                        {" "}
+                        ({n(p.cajasParecidas)} con cajas parecidas)
+                      </span>
+                    ) : null}
                     {p.cajasSinMedida ? <span className="texto-tenue text-[11px]"> ({n(p.cajasSinMedida)} sin medida)</span> : null}
                   </td>
                 </tr>
