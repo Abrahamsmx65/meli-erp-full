@@ -25,7 +25,9 @@ export async function GET(req: NextRequest) {
     const muestras = req.nextUrl.searchParams.get("muestras") === "1";
     // `?color=BLK` o `?color=(revueltos)` simula un corte por color dentro del modelo.
     const color = normalizarColor(req.nextUrl.searchParams.get("color"));
-    return NextResponse.json(await simularCorte(clienteAdmin(), cuenta.id, modelos, vendedor, muestras, color));
+    // `?venceHoy=1` simula un corte solo con lo que vence hoy (o ya venció).
+    const venceHoy = req.nextUrl.searchParams.get("venceHoy") === "1";
+    return NextResponse.json(await simularCorte(clienteAdmin(), cuenta.id, modelos, vendedor, muestras, color, venceHoy));
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }

@@ -44,6 +44,8 @@ export async function POST(req: NextRequest) {
       soloColor: normalizarColor(body?.soloColor),
       // Corte de MUESTRAS: solo las muestras gratis (dueño, 22-oct-2026).
       soloMuestras: body?.soloMuestras === true,
+      // Corte de lo que VENCE HOY: solo los pedidos cuyo plazo de confirmación cae hoy o ya venció (dueño, 10-dic-2026).
+      soloVencenHoy: body?.soloVencenHoy === true,
       // De quién es el corte: null = el dueño; 'david' = los pedidos del vendedor externo.
       vendedor: normalizarVendedor(body?.vendedor),
     };

@@ -54,16 +54,19 @@ export interface CorteResumen {
   color?: string | null;
   /** true = corte de MUESTRAS (solo muestras gratis) */
   muestras?: boolean;
+  /** true = corte de lo que VENCE HOY (plazo de confirmación de hoy o ya vencido) */
+  venceHoy?: boolean;
   /** primera y última constancia de preparado (tiempo de preparación); null = nada preparado */
   primeraPrep?: string | null;
   ultimaPrep?: string | null;
 }
 
-/** Cómo se nombra el filtro de un corte: «solo GT148», «solo GT148 · BLK», «solo muestras», «solo muestras de GT148». */
-function etiquetaDeCorte(modelos: string[] | null | undefined, muestras?: boolean | null, color?: string | null): string | null {
+/** Cómo se nombra el filtro de un corte: «solo GT148», «solo GT148 · BLK», «solo muestras», «solo muestras de GT148», «solo lo que vence hoy». */
+function etiquetaDeCorte(modelos: string[] | null | undefined, muestras?: boolean | null, color?: string | null, venceHoy?: boolean | null): string | null {
   const m = etiquetaDeModelos(modelos, color ?? null);
-  if (!muestras) return m;
-  return m ? `solo muestras de ${m.replace(/^solo /, "")}` : "solo muestras";
+  const base = !muestras ? m : m ? `solo muestras de ${m.replace(/^solo /, "")}` : "solo muestras";
+  if (!venceHoy) return base;
+  return base ? `${base} · vence hoy` : "solo lo que vence hoy";
 }
 
 /** Los pedidos del corte que siguen vivos: los que entraron menos los cancelados después. */
@@ -149,6 +152,7 @@ function PildorasDePlazos({ plazos, primero = false }: { plazos: ResumenPlazos; 
 export function DespachoTikTok({
   pendientes,
   muestrasPendientes = 0,
+  vencenHoyPendientes = 0,
   plazos = null,
   plazosRetenidos = null,
   cortes,
@@ -160,6 +164,8 @@ export function DespachoTikTok({
   pendientes: number;
   /** cuántos pendientes son muestras gratis (el botón «Corte muestras» lo enseña) */
   muestrasPendientes?: number;
+  /** cuántos pendientes vencen hoy o ya vencieron (el botón «Corte vence hoy» lo enseña) */
+  vencenHoyPendientes?: number;
   /** los PLAZOS de TikTok para confirmar el envío de los pendientes (vencidos, hoy, mañana…) */
   plazos?: ResumenPlazos | null;
   /** los plazos de los pedidos RETENIDOS (preventa): no entran a ningún corte, pero TikTok los cancela si no se confirman a tiempo */
@@ -189,6 +195,11 @@ export function DespachoTikTok({
   // darles prioridad cuando hay muchos pedidos. Apagado, van revueltas con
   // todo, como siempre. Se apaga solo al terminar.
   const [soloMuestras, setSoloMuestras] = useState(false);
+  // Corte de lo que VENCE HOY (dueño, 10-dic-2026: «hacer corte solamente de
+  // lo que vence hoy»): solo los pedidos cuyo plazo de TikTok para confirmar
+  // cae hoy en México o ya pasó. Se combina con el modelo y las muestras y
+  // se apaga solo al terminar.
+  const [soloVencenHoy, setSoloVencenHoy] = useState(false);
   // Modelos RETENIDOS (preventa; dueño, 23-nov-2026: «estoy haciendo en TikTok
   // una preventa del GT148 […] que no me lo metas a los cortes por ninguna
   // manera»): la lista vive en el servidor; aquí solo se captura y se quita.
@@ -450,6 +461,7 @@ export function DespachoTikTok({
       if (soloModelos.length) parametros.set("modelos", soloModelos.join(","));
       if (colorActivo) parametros.set("color", colorActivo);
       if (soloMuestras) parametros.set("muestras", "1");
+      if (soloVencenHoy) parametros.set("venceHoy", "1");
       if (vendedor) parametros.set("vendedor", vendedor);
       const r = await fetch(`/api/tiktok/cortes/simular${parametros.size ? `?${parametros}` : ""}`);
       const j = await r.json();
@@ -552,7 +564,7 @@ export function DespachoTikTok({
     const partes = [
       j.unido
         ? `Se unió al corte #${j.numero} (continuaba lo que se quedó por tiempo): ${j.pedidos} pedidos y ${j.pares} pares más, confirmados en TikTok.`
-        : `Corte #${j.numero}${etiquetaDeCorte(j.modelos, j.muestras, j.color) ? ` (${etiquetaDeCorte(j.modelos, j.muestras, j.color)})` : ""}: ${j.pedidos} pedidos, ${j.pares} pares confirmados en TikTok.`,
+        : `Corte #${j.numero}${etiquetaDeCorte(j.modelos, j.muestras, j.color, j.venceHoy) ? ` (${etiquetaDeCorte(j.modelos, j.muestras, j.color, j.venceHoy)})` : ""}: ${j.pedidos} pedidos, ${j.pares} pares confirmados en TikTok.`,
     ];
     if (j.publicados) partes.push(`${j.publicados} SKU republicados.`);
     if (j.dropOff) partes.push(`${j.dropOff} salieron como entrega en paquetería.`);
@@ -640,6 +652,7 @@ export function DespachoTikTok({
           ...(soloModelos.length ? { soloModelos } : {}),
           ...(colorActivo ? { soloColor: colorActivo } : {}),
           ...(soloMuestras ? { soloMuestras: true } : {}),
+          ...(soloVencenHoy ? { soloVencenHoy: true } : {}),
           ...(vendedor ? { vendedor } : {}),
         });
         // El corte tarda hasta 5 min y el navegador (Safari en el iPhone,
@@ -715,6 +728,7 @@ export function DespachoTikTok({
       setSoloModelos([]);
       setSoloColor(null);
       setSoloMuestras(false);
+      setSoloVencenHoy(false);
       router.refresh();
     } catch (e) {
       setError((e as Error).message);
@@ -815,6 +829,30 @@ export function DespachoTikTok({
             >
               Corte muestras · {muestrasPendientes}
             </button>
+            <button
+              type="button"
+              aria-pressed={soloVencenHoy}
+              disabled={ocupado || simulando || (!soloVencenHoy && !vencenHoyPendientes)}
+              onClick={() => {
+                setSoloVencenHoy((v) => !v);
+                setSimulacion(null);
+                setErrorRevision(null);
+              }}
+              title={
+                vencenHoyPendientes
+                  ? "Corte solo con los pedidos cuyo plazo de TikTok para confirmar cae hoy o ya venció. Lo que no tiene plazo leído no entra. Se combina con el modelo y las muestras."
+                  : "No hay pedidos que venzan hoy"
+              }
+              className="rounded-full border px-3 py-1 text-xs disabled:opacity-60"
+              style={{
+                borderColor: soloVencenHoy ? "var(--critico-borde)" : "var(--grid)",
+                background: soloVencenHoy ? "var(--critico-suave)" : "transparent",
+                color: soloVencenHoy ? "var(--critico-texto)" : "var(--ink-1)",
+                fontWeight: soloVencenHoy ? 600 : 400,
+              }}
+            >
+              Corte vence hoy · {vencenHoyPendientes}
+            </button>
           </div>
 
           {simulacion || errorRevision ? (
@@ -822,7 +860,7 @@ export function DespachoTikTok({
               {simulacion
                 ? (() => {
                     const rev = revisarSimulacion(simulacion, modo);
-                    const filtro = etiquetaDeCorte(simulacion.modelos, simulacion.muestras, simulacion.color);
+                    const filtro = etiquetaDeCorte(simulacion.modelos, simulacion.muestras, simulacion.color, simulacion.venceHoy);
                     const deTodo = rev.defensaDeTodoLoPendiente ? " (de todo lo pendiente)" : "";
                     const chips: { texto: string; tono: "critico" | "alerta" | "neutro" }[] = [];
                     if (rev.seCancelan) chips.push({ texto: `${rev.seCancelan} ${rev.seCancelan === 1 ? "se cancela" : "se cancelan"} por stock${deTodo}`, tono: "critico" });
@@ -1135,9 +1173,9 @@ export function DespachoTikTok({
               <div>
                 <div className="text-sm font-semibold">
                   Corte #{c.numero}
-                  {etiquetaDeCorte(c.modelos, c.muestras, c.color) ? (
+                  {etiquetaDeCorte(c.modelos, c.muestras, c.color, c.venceHoy) ? (
                     <span className="chip ml-2" style={{ background: "var(--acento-suave)", color: "var(--acento)" }}>
-                      {etiquetaDeCorte(c.modelos, c.muestras, c.color)}
+                      {etiquetaDeCorte(c.modelos, c.muestras, c.color, c.venceHoy)}
                     </span>
                   ) : null}
                   <span className="ml-2 text-xs font-normal texto-2">

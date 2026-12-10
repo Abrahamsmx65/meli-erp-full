@@ -22,6 +22,7 @@ import { codigosMeliDeSku, indexarCodigosMeli, type IndiceCodigosMeli } from "..
 import { indexarAlias, resolverFnsku, type AliasColorAmazon } from "../tiktok/fnsku";
 import { contarSinTiempo, corteQueContinua, ERROR_SIN_TIEMPO, erroresAlUnir, ordenarPorAntiguedad, partirEnTandas, type PendienteConFecha } from "../tiktok/lunes";
 import { diaMx } from "../tiktok/ventas";
+import { pedidosQueVencenHoy } from "../tiktok/plazos";
 import {
   mismoFiltro,
   normalizarModelos,
@@ -228,6 +229,8 @@ export interface ResultadoCorte {
   vendedor?: string | null;
   /** true = corte de MUESTRAS: solo las muestras gratis (dueño, 22-oct-2026) */
   muestras?: boolean;
+  /** true = corte de lo que VENCE HOY: solo los pedidos cuyo plazo de confirmación cae hoy o ya venció (dueño, 10-dic-2026) */
+  venceHoy?: boolean;
 }
 
 /**
@@ -430,15 +433,17 @@ export async function pendientesDeCorteFiltrados(
   soloMuestras = false,
   /** corte por COLOR dentro del modelo (dueño, 7-dic-2026): un color o «(revueltos)»; solo con UN modelo */
   soloColor: string | null = null,
-): Promise<{ pendientes: PendienteConFecha[]; todos: PendienteConFecha[]; modelos: string[]; muestras: boolean; color: string | null }> {
+  /** corte de lo que VENCE HOY (dueño, 10-dic-2026): solo los pedidos cuyo plazo de confirmación cae hoy en México o ya venció */
+  soloVencenHoy = false,
+): Promise<{ pendientes: PendienteConFecha[]; todos: PendienteConFecha[]; modelos: string[]; muestras: boolean; color: string | null; venceHoy: boolean }> {
   const todos = await pendientesDeCorte(db, accountId, vendedor);
   const modelos = normalizarModelos(soloModelos);
   const color = colorDelFiltro(modelos, soloColor);
-  const base = pedidosDeMuestras(todos, soloMuestras);
-  if (!modelos.length) return { pendientes: base, todos, modelos, muestras: soloMuestras, color };
+  const base = pedidosQueVencenHoy(pedidosDeMuestras(todos, soloMuestras), soloVencenHoy);
+  if (!modelos.length) return { pendientes: base, todos, modelos, muestras: soloMuestras, color, venceHoy: soloVencenHoy };
   const renglones = await renglonesLigerosDe(db, accountId, base);
   const entran = pedidosDeSoloModelos(renglones, modelos, color);
-  return { pendientes: base.filter((p) => entran.has(p.orderId)), todos, modelos, muestras: soloMuestras, color };
+  return { pendientes: base.filter((p) => entran.has(p.orderId)), todos, modelos, muestras: soloMuestras, color, venceHoy: soloVencenHoy };
 }
 
 /** El filtro de color solo vale con UN modelo; con varios o sin modelo se ignora. */
@@ -447,8 +452,12 @@ function colorDelFiltro(modelos: string[], soloColor: unknown): string | null {
 }
 
 /** El aviso cuando el filtro no deja nada que cortar. */
-function sinPendientesCon(modelos: string[], soloMuestras: boolean, vendedor: string | null, color: string | null = null): string {
+function sinPendientesCon(modelos: string[], soloMuestras: boolean, vendedor: string | null, color: string | null = null, soloVencenHoy = false): string {
   const que = modelos.length ? (etiquetaDeModelos(modelos, color) ?? "").replace(/^solo /, "") : "";
+  if (soloVencenHoy) {
+    const de = modelos.length ? ` que sean solo de ${que}` : "";
+    return soloMuestras ? `No hay muestras que venzan hoy${de}.` : `No hay pedidos que venzan hoy (ni vencidos)${de}; lo que no tiene plazo leído no entra.`;
+  }
   if (soloMuestras) return modelos.length ? `No hay muestras por despachar que sean solo de ${que}.` : "No hay muestras por despachar.";
   if (modelos.length) return `No hay pedidos por despachar que sean solo de ${que}.`;
   return vendedor ? `No hay pedidos de ${nombreDeVendedor(vendedor)} por despachar.` : "No hay pedidos por despachar.";
@@ -566,6 +575,8 @@ export async function hacerCorte(
     soloMuestras?: boolean;
     /** corte por COLOR dentro del modelo (dueño, 7-dic-2026): un color o «(revueltos)»; solo con UN modelo en `soloModelos` */
     soloColor?: string | null;
+    /** corte de lo que VENCE HOY (dueño, 10-dic-2026): solo los pedidos cuyo plazo de confirmación cae hoy en México o ya venció */
+    soloVencenHoy?: boolean;
   },
 ): Promise<ResultadoCorte> {
   const cliente = await clienteDeCuenta(admin, accountId, opciones.msDisponibles ?? MS_CORTE);
@@ -578,6 +589,7 @@ export async function hacerCorte(
   const soloModelos = normalizarModelos(opciones.soloModelos);
   const soloColor = colorDelFiltro(soloModelos, opciones.soloColor);
   const soloMuestras = opciones.soloMuestras === true;
+  const soloVencenHoy = opciones.soloVencenHoy === true;
   if (!pendientes.length) throw new Error(sinPendientesCon([], false, vendedor));
 
   const errores: { orderId: string; error: string }[] = [];
@@ -595,18 +607,20 @@ export async function hacerCorte(
   let automaticos = defensa.automaticos;
   let liberados = defensa.liberados;
   const enDuda = defensa.enDuda;
-  if (soloModelos.length || soloMuestras) {
+  if (soloModelos.length || soloMuestras || soloVencenHoy) {
     // Corte por MODELO (dueño, 5-oct-2026): solo los paquetes de UN solo
     // modelo de la lista; un paquete revuelto se va con el corte general.
     // Corte de MUESTRAS (22-oct-2026): solo las muestras gratis. La defensa
     // ya se decidió sobre TODOS; aquí solo se recorta lo que entra.
     // Corte por COLOR (7-dic-2026): dentro del modelo, solo los de un SKU de
     // ese color, o solo los revueltos del modelo (varios SKU).
+    // Corte de lo que VENCE HOY (10-dic-2026): solo los pedidos cuyo plazo
+    // de TikTok para confirmar cae hoy en México o ya pasó.
     const porModelo = soloModelos.length ? pedidosDeSoloModelos(renglonesPorPedido, soloModelos, soloColor) : null;
-    const entran = new Set(pedidosDeMuestras(pendientes, soloMuestras).map((p) => p.orderId));
+    const entran = new Set(pedidosQueVencenHoy(pedidosDeMuestras(pendientes, soloMuestras), soloVencenHoy).map((p) => p.orderId));
     if (porModelo) for (const id of [...entran]) if (!porModelo.has(id)) entran.delete(id);
     pendientes = pendientes.filter((p) => entran.has(p.orderId));
-    if (!pendientes.length) throw new Error(sinPendientesCon(soloModelos, soloMuestras, vendedor, soloColor));
+    if (!pendientes.length) throw new Error(sinPendientesCon(soloModelos, soloMuestras, vendedor, soloColor, soloVencenHoy));
     renglonesPorPedido = new Map([...renglonesPorPedido].filter(([id]) => entran.has(id)));
     automaticos = automaticos.filter((a) => entran.has(a.orderId));
     const lineasDelCorte = new Set([...renglonesPorPedido.values()].flat().map((r) => r.lineItemId));
@@ -915,6 +929,7 @@ export async function hacerCorte(
       color: soloColor,
       vendedor,
       muestras: soloMuestras,
+      venceHoy: soloVencenHoy,
     };
   }
 
@@ -942,6 +957,7 @@ export async function hacerCorte(
     vendedor,
     muestras: soloMuestras,
     color: soloColor,
+    venceHoy: soloVencenHoy,
   });
   let corte: { id: number };
   let numero: number;
@@ -1014,6 +1030,8 @@ export async function hacerCorte(
         vendedor,
         // Corte de muestras: solo muestras gratis (dueño, 22-oct-2026).
         muestras: soloMuestras,
+        // Corte de lo que vence hoy (dueño, 10-dic-2026).
+        vence_hoy: soloVencenHoy,
       })
       .select("id")
       .single();
@@ -1073,6 +1091,7 @@ export async function hacerCorte(
     color: soloColor,
     vendedor,
     muestras: soloMuestras,
+    venceHoy: soloVencenHoy,
   };
 }
 
@@ -1087,14 +1106,14 @@ async function corteDeHoyQueContinua(
   orderIds: string[],
   /** filtro del corte que se está haciendo: solo se une a uno de hoy con el MISMO filtro */
   soloModelos: string[] = [],
-  opciones: { sinExigirTiempo?: boolean; vendedor?: string | null; muestras?: boolean; color?: string | null } = {},
+  opciones: { sinExigirTiempo?: boolean; vendedor?: string | null; muestras?: boolean; color?: string | null; venceHoy?: boolean } = {},
 ): Promise<{ id: number; numero: number; pedidos: number; pares: number; errores: { orderId: string; error: string }[] } | null> {
   const ahora = new Date();
   // Desde las 00:00 de hoy en México (UTC−6 fijo, como `diaMx`).
   const desde = new Date(`${diaMx(ahora.toISOString())}T06:00:00Z`).toISOString();
   const { data } = await admin
     .from("tiktok_cortes")
-    .select("id, numero, creado_en, pedidos, pares, errores, modelos, color, vendedor, muestras")
+    .select("id, numero, creado_en, pedidos, pares, errores, modelos, color, vendedor, muestras, vence_hoy")
     .eq("account_id", accountId)
     .gte("creado_en", desde)
     .order("id", { ascending: false })
@@ -1104,11 +1123,13 @@ async function corteDeHoyQueContinua(
   // nunca se une a uno del dueño: los despacha otra bodega.
   // Y un corte de muestras solo se une a otro de muestras (y uno normal a uno normal).
   // Y un corte por color solo al de hoy del MISMO color (BLK con BLK, revueltos con revueltos).
+  // Y un corte de lo que vence hoy solo a otro de lo que vence hoy.
   const cortes = ((data ?? []) as any[]).filter(
     (c) =>
       mismoFiltro(c.modelos ?? null, soloModelos, c.color ?? null, opciones.color ?? null) &&
       mismoVendedor(c.vendedor ?? null, opciones.vendedor ?? null) &&
-      Boolean(c.muestras) === Boolean(opciones.muestras),
+      Boolean(c.muestras) === Boolean(opciones.muestras) &&
+      Boolean(c.vence_hoy) === Boolean(opciones.venceHoy),
   );
   if (!cortes.length) return null;
   const preparados = new Map<number, number>();
@@ -1203,12 +1224,12 @@ const MS_CORTE_LUNES = 760_000;
 export async function hacerCorteLunes(
   admin: any,
   accountId: string,
-  opciones: { handover: OpcionesEnvio["handover"]; creadoPor?: string | null; sinDefensa?: boolean; soloModelos?: string[] | null; vendedor?: string | null; soloMuestras?: boolean; soloColor?: string | null },
+  opciones: { handover: OpcionesEnvio["handover"]; creadoPor?: string | null; sinDefensa?: boolean; soloModelos?: string[] | null; vendedor?: string | null; soloMuestras?: boolean; soloColor?: string | null; soloVencenHoy?: boolean },
 ): Promise<ResultadoCorteLunes> {
   const arranque = Date.now();
   // Corte por modelo o de muestras: las tandas se parten sobre lo que ENTRA con el filtro.
-  const { pendientes, modelos, muestras, color } = await pendientesDeCorteFiltrados(admin, accountId, opciones.soloModelos, opciones.vendedor ?? null, opciones.soloMuestras === true, opciones.soloColor ?? null);
-  if (!pendientes.length) throw new Error(sinPendientesCon(modelos, muestras, opciones.vendedor ?? null, color));
+  const { pendientes, modelos, muestras, color, venceHoy } = await pendientesDeCorteFiltrados(admin, accountId, opciones.soloModelos, opciones.vendedor ?? null, opciones.soloMuestras === true, opciones.soloColor ?? null, opciones.soloVencenHoy === true);
+  if (!pendientes.length) throw new Error(sinPendientesCon(modelos, muestras, opciones.vendedor ?? null, color, venceHoy));
 
   const { urgentes, resto } = partirEnTandas(pendientes);
 
@@ -1289,11 +1310,11 @@ export async function hacerCorteLunes(
 export async function hacerCorteAyer(
   admin: any,
   accountId: string,
-  opciones: { handover: OpcionesEnvio["handover"]; creadoPor?: string | null; sinDefensa?: boolean; soloModelos?: string[] | null; vendedor?: string | null; soloMuestras?: boolean; soloColor?: string | null },
+  opciones: { handover: OpcionesEnvio["handover"]; creadoPor?: string | null; sinDefensa?: boolean; soloModelos?: string[] | null; vendedor?: string | null; soloMuestras?: boolean; soloColor?: string | null; soloVencenHoy?: boolean },
 ): Promise<ResultadoCorteLunes> {
   // Corte por modelo o de muestras: las tandas se parten sobre lo que ENTRA con el filtro.
-  const { pendientes, modelos, muestras, color } = await pendientesDeCorteFiltrados(admin, accountId, opciones.soloModelos, opciones.vendedor ?? null, opciones.soloMuestras === true, opciones.soloColor ?? null);
-  if (!pendientes.length) throw new Error(sinPendientesCon(modelos, muestras, opciones.vendedor ?? null, color));
+  const { pendientes, modelos, muestras, color, venceHoy } = await pendientesDeCorteFiltrados(admin, accountId, opciones.soloModelos, opciones.vendedor ?? null, opciones.soloMuestras === true, opciones.soloColor ?? null, opciones.soloVencenHoy === true);
+  if (!pendientes.length) throw new Error(sinPendientesCon(modelos, muestras, opciones.vendedor ?? null, color, venceHoy));
 
   const { urgentes, resto, corte } = partirEnTandas(pendientes);
   if (!urgentes.length) {
@@ -2628,6 +2649,8 @@ export interface SimulacionCorte {
   porModelo: PendientesPorModelo;
   /** true = se simuló un corte de MUESTRAS */
   muestras?: boolean;
+  /** true = se simuló un corte de lo que VENCE HOY */
+  venceHoy?: boolean;
 }
 
 export async function simularCorte(
@@ -2637,11 +2660,12 @@ export async function simularCorte(
   vendedor: string | null = null,
   soloMuestras = false,
   soloColor: string | null = null,
+  soloVencenHoy = false,
 ): Promise<SimulacionCorte> {
   const cliente = await clienteDeCuenta(admin, accountId, 120_000);
   if (!cliente || !cliente.tienda.shopCipher) throw new Error("TikTok Shop no está conectado.");
 
-  const { pendientes, todos, modelos, muestras, color } = await pendientesDeCorteFiltrados(admin, accountId, soloModelos, vendedor, soloMuestras, soloColor);
+  const { pendientes, todos, modelos, muestras, color, venceHoy } = await pendientesDeCorteFiltrados(admin, accountId, soloModelos, vendedor, soloMuestras, soloColor, soloVencenHoy);
   const porModelo = pendientesPorModelo(await renglonesLigerosDe(admin, accountId, todos));
   // La misma defensa automática que aplicaría el corte, sin escribir nada.
   const { porPedido: renglonesSim, enDuda } = await renglonesConDefensa(admin, accountId, pendientes);

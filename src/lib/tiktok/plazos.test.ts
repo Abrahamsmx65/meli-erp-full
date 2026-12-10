@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ordenarPorVencimiento, plazosDePedido, resumirPlazos, tienePlazos } from "./plazos";
+import { contarVencenHoy, ordenarPorVencimiento, pedidosQueVencenHoy, plazosDePedido, resumirPlazos, tienePlazos } from "./plazos";
 
 /** Miércoles 2 de diciembre de 2026, 10:00 de México (UTC-6). */
 const AHORA = new Date("2026-12-02T16:00:00Z");
@@ -52,5 +52,21 @@ describe("ordenarPorVencimiento", () => {
       { orderId: "pronto", venceConfirmarEn: "2026-12-02T00:00:00Z" },
     ]).map((p) => p.orderId);
     expect(orden).toEqual(["pronto", "tarde", "sin-a", "sin-b"]);
+  });
+});
+
+describe("pedidosQueVencenHoy (corte de lo que vence hoy, 10-dic-2026)", () => {
+  const lista = [
+    { orderId: "vencido", venceConfirmarEn: "2026-12-02T15:00:00Z" }, // hoy 9:00 MX, ya pasó
+    { orderId: "hoy", venceConfirmarEn: "2026-12-03T05:30:00Z" }, // hoy 23:30 MX
+    { orderId: "manana", venceConfirmarEn: "2026-12-03T18:00:00Z" }, // mañana 12:00 MX
+    { orderId: "sin" },
+  ];
+  it("entran los que vencen hoy en México y los ya vencidos; mañana y sin plazo no", () => {
+    expect(pedidosQueVencenHoy(lista, true, AHORA).map((p) => p.orderId)).toEqual(["vencido", "hoy"]);
+    expect(contarVencenHoy(lista, AHORA)).toBe(2);
+  });
+  it("sin el filtro devuelve todo tal cual", () => {
+    expect(pedidosQueVencenHoy(lista, false, AHORA)).toBe(lista);
   });
 });
