@@ -98,14 +98,26 @@ const decodificar = (s: string) =>
 export function fechaDelListado(texto: string | undefined, ahora = Date.now()): number {
   if (!texto) return NaN;
   if (/^\d{1,2}:\d{2}/.test(texto)) return new Date(ahora).setUTCHours(0, 0, 0, 0);
-  if (/\d{4}/.test(texto)) return Date.parse(texto);
+  if (/\d{4}/.test(texto)) return diaUtc(texto);
   // Solo "Mes día" ("Sep 8"): cualquier otra palabra no es fecha.
   if (!/^[A-Za-z]{3,9}\.? \d{1,2}$/.test(texto)) return NaN;
   const anio = new Date(ahora).getUTCFullYear();
-  const conAnio = Date.parse(`${texto}, ${anio}`);
+  const conAnio = diaUtc(`${texto}, ${anio}`);
   if (!Number.isFinite(conAnio)) return NaN;
   // "Dec 30" visto en enero es del año pasado.
-  return conAnio > ahora + 86_400_000 ? Date.parse(`${texto}, ${anio - 1}`) : conAnio;
+  return conAnio > ahora + 86_400_000 ? diaUtc(`${texto}, ${anio - 1}`) : conAnio;
+}
+
+/**
+ * «Sep 8, 2026» a la medianoche UTC de ese día, sin importar la zona del
+ * servidor: `Date.parse` lo lee en hora LOCAL y la misma prueba daba otro
+ * número en una máquina con TZ de México (11-dic-2026).
+ */
+function diaUtc(texto: string): number {
+  const ms = Date.parse(texto);
+  if (!Number.isFinite(ms)) return NaN;
+  const d = new Date(ms);
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
 /**

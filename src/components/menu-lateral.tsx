@@ -274,6 +274,28 @@ export function entradasDelMenu(rol: Rol = "dueño"): EntradaMenu[] {
   });
 }
 
+export interface SeccionMenu {
+  titulo: string;
+  icono: LucideIcon;
+  entradas: { href: string; texto: string; ayuda?: string }[];
+}
+
+/**
+ * Las secciones del menú con su ícono, como las ve un rol (sin Inicio); el
+ * mapa del sistema de Inicio las dibuja como módulos.
+ */
+export function seccionesDelMenu(rol: Rol = "dueño"): SeccionMenu[] {
+  return GRUPOS.filter((g) => g.titulo && g.icono)
+    .map((g) => ({
+      titulo: g.titulo as string,
+      icono: g.icono as LucideIcon,
+      entradas: g.entradas
+        .filter((e) => entradaVisible(rol, e.href))
+        .map((e) => ({ href: e.href, texto: e.texto, ayuda: e.ayuda })),
+    }))
+    .filter((g) => g.entradas.length > 0);
+}
+
 /** La entrada más específica que corresponde a una ruta (/amazon/ventas no enciende /amazon). */
 export function entradaDeRuta<T extends { href: string }>(ruta: string, entradas: T[]): T | null {
   const candidatas = entradas.filter((e) => (e.href === "/" ? ruta === "/" : ruta === e.href || ruta.startsWith(`${e.href}/`)));
