@@ -547,6 +547,34 @@ export async function tiemposDeCortes(
 }
 
 /**
+ * Cuántos paquetes de esos cortes tienen constancia de preparado DESDE
+ * `desdeIso` (el inicio de hoy en México: «paquetes preparados hoy» arriba de
+ * Despacho; dueño, 11-dic-2026). Cuenta renglones de `tiktok_preparaciones`
+ * por el índice (cuenta, corte); null si la lectura falla, para que la
+ * pantalla lo diga en vez de pintar un cero.
+ */
+export async function preparadosDesde(db: DB, accountId: string, corteIds: number[], desdeIso: string): Promise<number | null> {
+  const ids = [...new Set(corteIds.filter((id) => Number.isFinite(id)))];
+  if (!ids.length) return 0;
+  try {
+    const cuentas = await porTandas(ids.map(String), 100, async (tanda) => {
+      const { count, error } = await db
+        .from("tiktok_preparaciones")
+        .select("id", { count: "exact", head: true })
+        .eq("account_id", accountId)
+        .in("corte_id", tanda.map(Number))
+        .gte("preparado_en", desdeIso);
+      if (error) throw new Error(error.message);
+      return [Number(count ?? 0)];
+    });
+    return cuentas.reduce((a, b) => a + b, 0);
+  } catch (err) {
+    console.error("preparados de hoy:", (err as Error).message);
+    return null;
+  }
+}
+
+/**
  * Confirma en TikTok todos los envíos pendientes y los deja en un corte.
  * Un pedido que TikTok rechace se anota y se queda fuera del corte (entra
  * al siguiente cuando se arregle); los demás siguen.

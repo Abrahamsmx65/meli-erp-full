@@ -551,3 +551,26 @@ describe("encajarEnEtiqueta (hoja de 4 × 6 pulgadas, 11-dic-2026)", () => {
     expect(c.ancho).toBe(108);
   });
 });
+
+describe("preparados hoy", () => {
+  it("el inicio de hoy es la medianoche de México (UTC−6) aunque en UTC ya sea otro día", async () => {
+    const { inicioDeHoyMx } = await import("./despacho");
+    // 11-dic 03:00Z = 10-dic 21:00 en México → el día empieza el 10-dic a las 06:00Z.
+    expect(inicioDeHoyMx(new Date("2026-12-11T03:00:00Z"))).toBe("2026-12-10T06:00:00.000Z");
+    // 11-dic 15:00Z = 09:00 en México → 11-dic 06:00Z.
+    expect(inicioDeHoyMx(new Date("2026-12-11T15:00:00Z"))).toBe("2026-12-11T06:00:00.000Z");
+  });
+  it("disponibles = lo preparado hoy más lo que sigue pendiente en los cortes", async () => {
+    const { resumirPreparadosHoy } = await import("./despacho");
+    const r = resumirPreparadosHoy(
+      [
+        { pedidos: 319, preparados: 200, cancelados: 3, enviados: 1 }, // 115 pendientes
+        { pedidos: 115, preparados: 115, cancelados: 0, enviados: 0 }, // 0
+        { pedidos: 50, preparados: null, cancelados: 0, enviados: 0 }, // sin avance: 50 pendientes
+      ],
+      412,
+    );
+    expect(r).toEqual({ preparados: 412, disponibles: 577, pendientes: 165 });
+    expect(resumirPreparadosHoy([], 0)).toEqual({ preparados: 0, disponibles: 0, pendientes: 0 });
+  });
+});
