@@ -10,9 +10,8 @@ import { cuentaActiva as cuentaFundas } from "@/lib/yapanizcel/cuenta";
 import { leerConsolidadoGuardado } from "@/lib/servicios/consolidado-cargar";
 import { nombreDelPeriodo, periodoActual } from "@/lib/servicios/corte-meli";
 import { NOMBRE_CANAL } from "@/lib/servicios/consolidado";
-import { Encabezado, Pagina, Seccion, SinCuenta } from "@/components/ui/pagina";
-import { MapaSistema, type ResultadoMapa } from "@/components/mapa-sistema";
-import { rolDeSesion } from "@/lib/acceso/roles";
+import { Ficha } from "@/components/tiles";
+import { Cifras, Encabezado, Pagina, Seccion, SinCuenta } from "@/components/ui/pagina";
 import { GraficaVentasTiempo } from "@/components/ui/grafica-ventas-tiempo";
 import { rangoHistoria, servirVariosCanalesConFecha } from "@/lib/servicios/ventas-tiempo";
 import { MonitorPeriodo } from "@/components/ui/monitor-periodo";
@@ -57,14 +56,11 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
   const t = cronometro("/");
   const supabase = await clienteServidor();
   // Las tres cuentas a la vez: no dependen una de otra.
-  const [cuenta, amz, yz, sesion] = await Promise.all([
+  const [cuenta, amz, yz] = await Promise.all([
     cuentaActiva(supabase),
     cuentaAmazon(supabase).catch(() => null),
     cuentaFundas(supabase).catch(() => null),
-    // El rol sale del JWT de la cookie (sin viaje a Supabase), como en el layout.
-    supabase.auth.getSession().catch(() => null),
   ]);
-  const rol = rolDeSesion(sesion?.data.session?.user);
   t.marca("cuentas");
   if (!cuenta) return <SinCuenta titulo="Inicio" />;
 
@@ -148,36 +144,6 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
   const conFotos = fotos && Object.keys(fotos.modelos).length ? fotos : null;
   const nombre = nombreDeRango(rango, hoy, inicioMes, nombreDelPeriodo(periodo));
 
-  // La columna de RESULTADOS del mapa: las mismas cifras de antes (venta,
-  // unidades, precio, utilidad o venta por pedido) más pedidos y el canal
-  // que más vende, todas del rango del filtro.
-  const lider = [...filas].sort((a, b) => b.venta - a.venta)[0];
-  const resultados: ResultadoMapa[] = [
-    { icono: "venta", titulo: `Vendido ${nombre}`, valor: hayVentas ? pesos(venta) : "—", href: "/cortes" },
-    { icono: "unidades", titulo: "Unidades", valor: hayVentas ? n(unidades) : "—" },
-    { icono: "pedidos", titulo: "Pedidos", valor: hayVentas ? n(ordenes) : "—", nota: ordenes ? `${pesos(venta / ordenes)} por pedido` : undefined },
-    { icono: "precio", titulo: "Precio promedio por unidad", valor: unidades ? pesos(venta / unidades) : "—" },
-    esMes
-      ? {
-          icono: "utilidad",
-          titulo: `Utilidad de ${nombreDelPeriodo(periodo)}`,
-          valor: mes ? pesos(mes.total.utilidadNeta) : "—",
-          nota:
-            mes?.total.margenSobreVenta != null
-              ? `${(mes.total.margenSobreVenta * 100).toFixed(1)} % de la venta`
-              : "El estado del mes aún no se calcula",
-          tono: mes ? (mes.total.utilidadNeta < 0 ? "critico" : "bien") : "neutro",
-          href: "/cortes",
-        }
-      : { icono: "utilidad", titulo: "Utilidad del mes", valor: "Ver estado", nota: "Elige «Este mes» o ábrelo", href: "/cortes" },
-    {
-      icono: "canal",
-      titulo: "Canal que más vende",
-      valor: lider ? NOMBRE_CANAL[lider.canal] : "—",
-      nota: lider && venta > 0 ? `${Math.round((lider.venta / venta) * 100)} % de la venta` : undefined,
-    },
-  ];
-
   return (
     <Pagina vivo={120_000}>
       <Encabezado
@@ -190,7 +156,25 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
 
       <FiltroFechas base="/" desde={rango.desde} hasta={rango.hasta} hoy={hoy} />
 
-      <MapaSistema rol={rol} resultados={resultados} periodo={nombre} />
+      <Cifras columnas={4}>
+        <Ficha titulo={`Vendido ${nombre}`} valor={hayVentas ? pesos(venta) : "—"} nota="Todos los canales" />
+        <Ficha titulo="Unidades" valor={hayVentas ? n(unidades) : "—"} nota={hayVentas ? `${n(ordenes)} pedidos` : undefined} />
+        <Ficha titulo="Precio promedio por unidad" valor={unidades ? pesos(venta / unidades) : "—"} />
+        {esMes ? (
+          <Ficha
+            titulo={`Utilidad de ${nombreDelPeriodo(periodo)}`}
+            valor={mes ? pesos(mes.total.utilidadNeta) : "—"}
+            nota={
+              mes?.total.margenSobreVenta != null
+                ? `${(mes.total.margenSobreVenta * 100).toFixed(1)} % de la venta`
+                : "El estado del mes aún no se calcula"
+            }
+            tono={mes ? (mes.total.utilidadNeta < 0 ? "critico" : "bien") : "neutro"}
+          />
+        ) : (
+          <Ficha titulo="Venta por pedido" valor={ordenes ? pesos(venta / ordenes) : "—"} />
+        )}
+      </Cifras>
 
       {monitor ? (
         <Seccion
