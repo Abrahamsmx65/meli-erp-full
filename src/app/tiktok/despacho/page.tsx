@@ -2,7 +2,8 @@ import { clienteServidor } from "@/lib/supabase/server";
 import { contarMuestras } from "@/lib/tiktok/corte-modelos";
 import { contarVencenHoy, resumirPlazos } from "@/lib/tiktok/plazos";
 import { cuentaActiva } from "@/lib/datos/repos";
-import { avanceDeCortes, pendientesDeCorte, pendientesPartidos, tiemposDeCortes, pendientesPorModeloDeCuenta } from "@/lib/servicios/tiktok-despacho";
+import { avanceDeCortes, pendientesDeCorte, pendientesPartidos, preparadosDesde, tiemposDeCortes, pendientesPorModeloDeCuenta } from "@/lib/servicios/tiktok-despacho";
+import { inicioDeHoyMx, resumirPreparadosHoy } from "@/lib/tiktok/despacho";
 import { rolDeSesion } from "@/lib/acceso/roles";
 import { DespachoTikTok, type CorteResumen } from "@/components/despacho-tiktok";
 import { EnlacePreparar } from "@/components/enlace-preparar";
@@ -48,7 +49,7 @@ export default async function Despacho({ searchParams }: { searchParams: Promise
   const pedidosRetenidosP = partidosP.then((r) => r.pedidosRetenidos);
   // Los OTROS despachos (el dueño y cada vendedor externo que no sea este), para los enlaces de arriba.
   const otros: (string | null)[] = [null, ...clavesDeVendedores()].filter((v) => v !== vendedor);
-  const [pendientes, cortesResultado, token, porModelo, avance, tiempos, deLosOtros, retenidos, pedidosRetenidos] = await Promise.all([
+  const [pendientes, cortesResultado, token, porModelo, avance, tiempos, deLosOtros, retenidos, pedidosRetenidos, preparadosHoy] = await Promise.all([
     pendientesP,
     cortesP,
     tokenPreparar(cuenta.id),
@@ -81,6 +82,9 @@ export default async function Despacho({ searchParams }: { searchParams: Promise
     ),
     partidosP.then((r) => r.retenidos),
     pedidosRetenidosP,
+    // Paquetes PREPARADOS HOY (México) en los cortes de la lista, para la
+    // cifra de arriba (dueño, 11-dic-2026).
+    cortesP.then((r) => preparadosDesde(supabase, cuenta.id, (r.data ?? []).map((c: any) => Number(c.id)), inicioDeHoyMx())),
   ]);
   if (cortesResultado.error) {
     throw new Error(`No se pudieron leer los cortes de TikTok: ${cortesResultado.error.message}`);
@@ -117,6 +121,10 @@ export default async function Despacho({ searchParams }: { searchParams: Promise
     ultimaPrep: tiempos.get(Number(c.id))?.ultima ?? null,
   }));
 
+  // «Preparados hoy: X de Y»: Y = lo preparado hoy más lo que sigue pendiente
+  // en los cortes de la lista (lo que había en la mesa para preparar).
+  const hoy = preparadosHoy === null ? null : resumirPreparadosHoy(cortes, preparadosHoy);
+
   return (
     <Pagina>
       <Encabezado
@@ -130,7 +138,18 @@ export default async function Despacho({ searchParams }: { searchParams: Promise
             : undefined
         }
         acciones={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="tarjeta px-3 py-1.5 text-right" title="Paquetes con constancia de preparado desde las 0:00 de hoy (México), contra los que había para preparar: esos más los que siguen pendientes en los cortes de la lista.">
+              <div className="texto-tenue text-[11px] uppercase tracking-wide">Preparados hoy</div>
+              {hoy ? (
+                <div className="cifra text-base font-semibold">
+                  {hoy.preparados.toLocaleString("es-MX")}
+                  <span className="texto-2 text-sm font-normal"> de {hoy.disponibles.toLocaleString("es-MX")}</span>
+                </div>
+              ) : (
+                <div className="texto-tenue text-sm">sin dato</div>
+              )}
+            </div>
             {otros.map((v, i) => (
               <Link key={v ?? "getac"} href={v ? `/tiktok/despacho?vendedor=${v}` : "/tiktok/despacho"} className="boton boton-borde boton-chico">
                 Cortes de {nombreDeVendedor(v)} ({deLosOtros[i]} pendientes)

@@ -1448,6 +1448,19 @@ guárdala numerada.
   por guía, 6 s en total): un corte de ~1,250 guías cabe en un solo correo. Los cortes de David y saldos no
   mandan nada. Los ~240 cortes de antes del despliegue se marcaron como
   mandados en la migración.
+  **PREPARADOS HOY arriba de Despacho** (`inicioDeHoyMx`,
+  `resumirPreparadosHoy` en `tiktok/despacho.ts` puros con pruebas;
+  `preparadosDesde` en `tiktok-despacho.ts`; tarjeta en las acciones del
+  `Encabezado` de `app/tiktok/despacho/page.tsx`; dueño, 11-dic-2026: «que
+  salga paquetes preparados hoy y cuántos paquetes deberían, los que estaban
+  disponibles»): «Preparados hoy: X de Y». X = renglones de
+  `tiktok_preparaciones` de los cortes de la lista (los 30 más recientes de
+  ese despacho) con `preparado_en` desde las 0:00 de hoy en México (UTC−6
+  fijo, como `diaMx`); Y = X más lo que SIGUE pendiente en esos cortes
+  (pedidos − cancelados después del corte − los que salieron sin escanear −
+  preparados), es decir, lo que había en la mesa para preparar. Si la cuenta
+  falla dice «sin dato», no cero. Cada despacho (GETAC, David, saldos) enseña
+  el suyo.
   **El código del pedido en la guía va alineado a los puntos de la térmica**
   (`moduloParaTermica`, `alPuntoDeImpresora` en `etiquetas/code128.ts`;
   `VERSION_ESTAMPA` 7; dueño, 22-sep-2026: «a veces sale borroso el código

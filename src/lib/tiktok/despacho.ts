@@ -742,3 +742,47 @@ export function conRenglonesGuardados(
       return lineIds ? { ...p, lineIds } : { ...p };
     });
 }
+
+// ---------------------------------------------------------------------------
+// Preparados HOY (arriba de Despacho; dueño, 11-dic-2026: «que salga
+// paquetes preparados hoy y cuántos paquetes deberían, los que estaban
+// disponibles»)
+// ---------------------------------------------------------------------------
+
+/** El inicio de HOY en México (UTC−6 fijo, como `diaMx`), en ISO. */
+export function inicioDeHoyMx(ahora: Date = new Date()): string {
+  const mx = new Date(ahora.getTime() - 6 * 3_600_000);
+  return new Date(Date.UTC(mx.getUTCFullYear(), mx.getUTCMonth(), mx.getUTCDate()) + 6 * 3_600_000).toISOString();
+}
+
+export interface AvanceDeCorteParaHoy {
+  pedidos: number;
+  /** null = el avance no se pudo leer */
+  preparados: number | null;
+  cancelados?: number;
+  enviados?: number;
+}
+
+export interface PreparadosHoy {
+  /** paquetes con constancia de preparado desde el inicio de hoy (México) */
+  preparados: number;
+  /** lo que había para preparar: lo preparado hoy más lo que SIGUE pendiente en los cortes vivos */
+  disponibles: number;
+  /** lo que sigue pendiente (sin preparar, sin cancelar, sin salir) en esos cortes */
+  pendientes: number;
+}
+
+/**
+ * Lo que se preparó hoy contra lo que había disponible: los paquetes que
+ * siguen pendientes en los cortes de la lista (pedidos − cancelados después
+ * del corte − los que salieron sin escanear − ya preparados) MÁS los que ya
+ * se prepararon hoy. Así «412 de 1,061» dice cuánto se avanzó de lo que
+ * estaba en la mesa; mañana los que queden vuelven a estar disponibles.
+ */
+export function resumirPreparadosHoy(cortes: AvanceDeCorteParaHoy[], preparadosHoy: number): PreparadosHoy {
+  let pendientes = 0;
+  for (const c of cortes) {
+    pendientes += Math.max(0, c.pedidos - (c.cancelados ?? 0) - (c.enviados ?? 0) - (c.preparados ?? 0));
+  }
+  return { preparados: preparadosHoy, disponibles: preparadosHoy + pendientes, pendientes };
+}
