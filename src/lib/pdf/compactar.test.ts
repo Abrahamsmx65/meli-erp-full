@@ -36,7 +36,19 @@ async function tomoSintetico(guias: Uint8Array[]): Promise<PDFDocument> {
   return doc;
 }
 
+/** true si hay `pdftoppm` (poppler) para comparar el render; en el build de Vercel no está. */
+const hayPdftoppm = (() => {
+  try {
+    execFileSync("pdftoppm", ["-v"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+/** md5 del render en gris a 50 dpi; sin `pdftoppm`, una marca fija para que la comparación no decida nada. */
 function renderMd5(bytes: Uint8Array, nombre: string): string {
+  if (!hayPdftoppm) return "sin-pdftoppm";
   const dir = mkdtempSync(join(tmpdir(), "compactar-"));
   const ruta = join(dir, nombre);
   writeFileSync(ruta, bytes);
