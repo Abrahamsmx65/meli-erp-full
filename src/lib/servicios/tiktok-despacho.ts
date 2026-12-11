@@ -73,6 +73,8 @@ import {
   necesitaFranja,
   numerosPreparados,
   renglonesDeEtiqueta,
+  encajarEnEtiqueta,
+  ETIQUETA_4X6,
   numerarConGuardada,
   ordenDeCorte,
   esFalloDeArmado,
@@ -989,6 +991,8 @@ export async function hacerCorte(
         // Se renumera con los paquetes nuevos (nadie ha preparado nada):
         // la numeración congelada vuelve a nacer en el siguiente armado.
         numeracion: null,
+        // Y el correo del corte se manda otra vez con las etiquetas nuevas.
+        correo_enviado_en: null,
       })
       .eq("id", unirA.id);
     if (error) throw new Error(`No se pudo unir al corte #${numero}: ${error.message}`);
@@ -1566,8 +1570,13 @@ export async function cargarCorte(admin: any, accountId: string, corteId: number
 // PDF de etiquetas: las de TikTok, en orden, con "#n · SKU" abajo a la derecha
 // ---------------------------------------------------------------------------
 
-/** Tamaño A6 en puntos, por si la guía llega como imagen y hay que darle hoja. */
-const A6: [number, number] = [297.64, 419.53];
+/**
+ * La hoja de cada etiqueta: 4 × 6 pulgadas (`ETIQUETA_4X6`; dueño,
+ * 11-dic-2026). TikTok entrega la guía en A6 y aquí se encaja en esta hoja
+ * (`encajarEnEtiqueta`): así el PDF imprime al 100 % en la térmica de 4 × 6
+ * sin que la impresora tenga que encoger nada.
+ */
+const A6: readonly [number, number] = ETIQUETA_4X6;
 
 /** Sube cuando cambia el estampado de la guía (invalida los PDF de corte guardados). */
 // 8 (5-oct-2026): el orden "un-color" cambió la numeración del corte #49 y
@@ -1575,19 +1584,22 @@ const A6: [number, number] = [297.64, 419.53];
 // 11 (10-dic-2026): el número de CORTE va estampado en cada guía, arriba de
 // los SKU y junto al número de pedido (dueño: «que salga el número de corte
 // al que pertenece este pedido»).
-const VERSION_ESTAMPA = 11;
+// 12 (11-dic-2026): cada hoja es de 4 × 6 pulgadas con la guía de TikTok
+// (A6) encajada arriba; antes la hoja era la A6 de TikTok tal cual.
+const VERSION_ESTAMPA = 12;
 
 /** Dónde va el estampado: abajo, pegado al borde (texto a la izquierda, código a la derecha). */
 const ESTAMPA = { margen: 5, tamano: 7, barrasAlto: 16, barrasAnchoMax: 120, porColumna: 3 };
 
 /**
- * La FRANJA que se le agrega abajo a una guía que no deja espacio (Cainiao
+ * La FRANJA que se le reserva abajo a una guía que no deja espacio (Cainiao
  * llena la hoja hasta el borde con su teléfono y su correo): lo justo para
- * el estampado, 34 pt ≈ 1.2 cm, un 8 % más de alto en una A6. La impresora
- * encoge la hoja ese poco y lo demás sigue legible; encimar el código del
- * pedido sobre el pie de la guía costaba el escaneo. Pedido del dueño el
- * 15-sep-2026: «cuando no sean de J&T… lo aumentes tú abajo, pero tampoco
- * mucho».
+ * el estampado, 34 pt ≈ 1.2 cm. Hasta el 11-dic-2026 la hoja crecía esos
+ * 34 pt y la impresora encogía un 8 %; ahora la hoja es siempre de 4 × 6 y
+ * la guía se encaja un poco más chica para dejar la franja libre. Encimar
+ * el código del pedido sobre el pie de la guía costaba el escaneo. Pedido
+ * del dueño el 15-sep-2026: «cuando no sean de J&T… lo aumentes tú abajo,
+ * pero tampoco mucho».
  */
 const FRANJA_ESTAMPA = 34;
 
@@ -1734,9 +1746,9 @@ const SEGUNDOS_ENLACE_TOMO = 600;
  * todos armados (28-sep-2026, el dueño: «me metí y me sale otra vez eso»).
  * Devuelve null si el tomo no está guardado (o el bucket no contesta).
  */
-export async function enlaceDeTomo(admin: any, accountId: string, corteId: number, tomo: number | null): Promise<string | null> {
+export async function enlaceDeTomo(admin: any, accountId: string, corteId: number, tomo: number | null, segundos = SEGUNDOS_ENLACE_TOMO): Promise<string | null> {
   try {
-    const { data, error } = await admin.storage.from(BUCKET_GUIAS).createSignedUrl(rutaPdfCorte(accountId, corteId, tomo), SEGUNDOS_ENLACE_TOMO);
+    const { data, error } = await admin.storage.from(BUCKET_GUIAS).createSignedUrl(rutaPdfCorte(accountId, corteId, tomo), segundos);
     if (error || !data?.signedUrl) return null;
     return String(data.signedUrl);
   } catch {
@@ -1759,6 +1771,8 @@ export async function rearmarEtiquetasDelCorte(admin: any, accountId: string, co
   const pedidos = Number(data.pedidos ?? 0);
   const { error } = await admin.storage.from(BUCKET_GUIAS).remove(rutasPdfCorte(accountId, corteId, pedidos));
   if (error) throw new Error(`No se pudieron tirar los tomos: ${String(error.message ?? error)}`);
+  // Las etiquetas nuevas se vuelven a mandar por correo al quedar listas.
+  await admin.from("tiktok_cortes").update({ correo_enviado_en: null }).eq("account_id", accountId).eq("id", corteId).then(() => undefined, () => undefined);
   return estadoEtiquetasDelCorte(admin, accountId, corteId, pedidos);
 }
 
@@ -1800,7 +1814,12 @@ export async function calentarEtiquetasDelCorte(
   const restante = () => msPresupuesto - (Date.now() - inicio);
   const estado0 = await estadoEtiquetasDelCorte(admin, accountId, corteId);
   const sinAvance = (e: EstadoEtiquetas, ocupado: boolean): ResultadoCalentar => ({ ...e, ocupado, guiasSinBajar: 0, guiasBajadas: 0, tomosArmados: 0, guiasSinRevisar: 0, avanzo: false });
-  if (estado0.completo && !opciones.soloGuias) return sinAvance(estado0, false);
+  if (estado0.completo && !opciones.soloGuias) {
+    // Con las etiquetas listas, el correo del corte a quien prepara (si
+    // todavía no se mandó y queda rato para armar los adjuntos).
+    if (restante() > 25_000) await correoDelCorteSiToca(admin, accountId, corteId);
+    return sinAvance(estado0, false);
+  }
   const token = await adquirirCandado(admin, accountId, candadoEtiquetas(corteId), Math.ceil(msPresupuesto / 1000) + 30);
   if (!token) return sinAvance(estado0, true);
   let guiasSinBajar = 0;
@@ -1817,6 +1836,8 @@ export async function calentarEtiquetasDelCorte(
     const cerrar = async (): Promise<ResultadoCalentar> => {
       const e = await estadoEtiquetasDelCorte(admin, accountId, corteId);
       const tomosArmados = Math.max(0, e.listos.length - estado0.listos.length);
+      // Recién completo: el correo del corte, si alcanza el rato.
+      if (e.completo && !opciones.soloGuias && restante() > 25_000) await correoDelCorteSiToca(admin, accountId, corteId);
       return { ...e, ocupado: false, guiasSinBajar, guiasBajadas, tomosArmados, guiasSinRevisar, avanzo: guiasBajadas > 0 || tomosArmados > 0 };
     };
     if (opciones.soloGuias) return cerrar();
@@ -1884,7 +1905,12 @@ export async function calentarCortesRecientes(
     const restante = msPresupuesto - (Date.now() - inicio);
     if (restante < 40_000) break;
     const e = await estadoEtiquetasDelCorte(admin, accountId, c.id, c.pedidos);
-    if (e.completo) continue;
+    if (e.completo) {
+      // Ya armado: solo falta, si acaso, el correo del corte (se manda una
+      // vez; un intento fallido se repite a la media hora).
+      if (restante > 40_000) await correoDelCorteSiToca(admin, accountId, c.id);
+      continue;
+    }
     cortes++;
     const inicioCorte = new Date().toISOString();
     const soloGuias = await corteSigueAbierto(admin, accountId, c.id);
@@ -2027,13 +2053,10 @@ export async function pdfEtiquetasDelCorte(admin: any, accountId: string, corteI
     const renglones = renglonesDeEtiqueta(p, corte.numero);
     const codigoOrden = codigoDeOrden(p.orderId);
     const codigo = codigoOrden || codigoDeHoja(corte.numero, p.numero);
-    // Con franja la impresora encoge la hoja: el módulo se compensa para
-    // que impreso vuelva a medir puntos enteros.
-    const franjaDe = necesitaFranja(p.paqueteria) ? FRANJA_ESTAMPA : 0;
-    const { height } = pagina.getSize();
-    const escala = franjaDe > 0 && height > franjaDe ? (height - franjaDe) / height : 1;
-    const anchoCodigo = anchoBarras(codigo, ESTAMPA.barrasAnchoMax, escala);
-    dibujarBarras(pagina, codigo, Math.max(ESTAMPA.margen, derecha - anchoCodigo), ESTAMPA.margen + ESTAMPA.tamano + 2, anchoCodigo, ESTAMPA.barrasAlto, escala);
+    // La hoja es de 4 × 6 y se imprime al 100 %: el módulo del código va
+    // en puntos enteros de la térmica sin compensar nada.
+    const anchoCodigo = anchoBarras(codigo, ESTAMPA.barrasAnchoMax, 1);
+    dibujarBarras(pagina, codigo, Math.max(ESTAMPA.margen, derecha - anchoCodigo), ESTAMPA.margen + ESTAMPA.tamano + 2, anchoCodigo, ESTAMPA.barrasAlto, 1);
     // El número de CORTE junto al pedido (dueño, 10-dic-2026): con varios
     // cortes en la mesa, la guía dice de cuál es.
     const numeroOrden = `Corte #${corte.numero} · Pedido ${p.orderId}`;
@@ -2060,7 +2083,7 @@ export async function pdfEtiquetasDelCorte(admin: any, accountId: string, corteI
   // anterior, la hoja lo dice.
   const lotes = detectarLotes(corte.paquetes);
   const separadorDeLote = (lote: Lote, continua: boolean) => {
-    const pagina = doc.addPage(A6);
+    const pagina = doc.addPage([A6[0], A6[1]]);
     const centrar = (texto: string, y: number, size: number) => {
       const w = fuente.widthOfTextAtSize(texto, size);
       pagina.drawText(texto, { x: Math.max(8, (A6[0] - w) / 2), y, size, font: fuente, color: rgb(0, 0, 0) });
@@ -2086,24 +2109,17 @@ export async function pdfEtiquetasDelCorte(admin: any, accountId: string, corteI
 
     const franja = necesitaFranja(p.paqueteria) ? FRANJA_ESTAMPA : 0;
 
+    // Toda hoja es de 4 × 6 pulgadas (11-dic-2026): la guía de TikTok (A6)
+    // se INCRUSTA encajada arriba, a escala uniforme; en una J&T sobra un
+    // poco abajo (más su propio espacio en blanco) y en una con franja se
+    // dejan libres los 34 pt del estampado.
     if (bytes && esPdf(bytes)) {
-      if (!franja) {
-        // J&T: la guía tal cual, el estampado cabe en su espacio en blanco.
-        const origen = await PDFDocument.load(bytes, { ignoreEncryption: true });
-        const copias = await doc.copyPages(origen, origen.getPageIndices());
-        for (const pagina of copias) {
-          doc.addPage(pagina);
-          estampar(pagina, p);
-        }
-        continue;
-      }
-      // Con franja: la guía se INCRUSTA completa en una hoja un poco más
-      // alta, pegada arriba, y el estampado va en la franja de abajo.
       const origen = await PDFDocument.load(bytes, { ignoreEncryption: true });
       const incrustadas = await doc.embedPdf(origen, origen.getPageIndices());
       for (const guia of incrustadas) {
-        const pagina = doc.addPage([guia.width, guia.height + franja]);
-        pagina.drawPage(guia, { x: 0, y: franja, width: guia.width, height: guia.height });
+        const pagina = doc.addPage([A6[0], A6[1]]);
+        const c = encajarEnEtiqueta(guia.width, guia.height, franja);
+        pagina.drawPage(guia, { x: c.x, y: c.y, width: c.ancho, height: c.alto });
         estampar(pagina, p);
       }
       continue;
@@ -2111,17 +2127,15 @@ export async function pdfEtiquetasDelCorte(admin: any, accountId: string, corteI
 
     if (bytes && (esPng(bytes) || esJpg(bytes))) {
       const img = esPng(bytes) ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
-      const pagina = doc.addPage([A6[0], A6[1] + franja]);
-      const escala = Math.min(A6[0] / img.width, A6[1] / img.height);
-      const w = img.width * escala;
-      const h = img.height * escala;
-      pagina.drawImage(img, { x: (A6[0] - w) / 2, y: A6[1] + franja - h, width: w, height: h });
+      const pagina = doc.addPage([A6[0], A6[1]]);
+      const c = encajarEnEtiqueta(img.width, img.height, franja);
+      pagina.drawImage(img, { x: c.x, y: c.y, width: c.ancho, height: c.alto });
       estampar(pagina, p);
       continue;
     }
 
     // Sin guía: una hoja que lo diga, para que la numeración no se corra.
-    const pagina = doc.addPage(A6);
+    const pagina = doc.addPage([A6[0], A6[1]]);
     pagina.drawText(`SIN GUÍA — pedido ${p.orderId}`, { x: 20, y: A6[1] - 60, size: 12, font: fuente });
     pagina.drawText((error ?? "formato desconocido").slice(0, 90), { x: 20, y: A6[1] - 80, size: 7, font: fuente });
     pagina.drawText("Vuelve a pedir el PDF: solo se bajan las que faltan.", { x: 20, y: A6[1] - 96, size: 7, font: fuente });
@@ -2744,4 +2758,19 @@ export async function simularCorte(
     muestras,
     porModelo,
   };
+}
+
+/**
+ * El CORREO DEL CORTE a quien prepara, si toca (dueño, 11-dic-2026): vive
+ * en `tiktok-corte-correo.ts`; se importa al vuelo para no cerrar un ciclo
+ * de módulos. Nunca tira el calentamiento: un correo que no sale queda en
+ * la bitácora y se reintenta después.
+ */
+async function correoDelCorteSiToca(admin: any, accountId: string, corteId: number): Promise<void> {
+  try {
+    const { enviarCorreoDeCorte } = await import("./tiktok-corte-correo");
+    await enviarCorreoDeCorte(admin, accountId, corteId);
+  } catch {
+    // La bitácora del correo ya lo dice; el calentamiento sigue.
+  }
 }
