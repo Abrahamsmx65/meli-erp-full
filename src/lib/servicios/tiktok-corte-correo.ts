@@ -1,11 +1,18 @@
 /**
  * El CORREO DEL CORTE a quien prepara (Daniel): en cuanto las etiquetas de
- * un corte quedan armadas por atrás, se manda un correo con los enlaces a
- * los tomos de etiquetas (PDF 4 × 6 pulgadas, enlaces firmados de una
- * semana: un tomo pesa ~21 MB y adjuntarlo rebota en Gmail) y con la lista
- * de empaque y el surtido ADJUNTOS. Dueño, 11-dic-2026: «cada vez que haga
- * un corte, por atrás se mande un correo a danidarwish1@gmail.com con las
- * etiquetas y demás documentos».
+ * un corte quedan armadas por atrás, se manda un correo con el PDF COMPLETO
+ * de las etiquetas (4 × 6 pulgadas) ADJUNTO y con la lista de empaque y el
+ * surtido. Dueño, 11-dic-2026: «cada vez que haga un corte, por atrás se
+ * mande un correo a danidarwish1@gmail.com con las etiquetas y demás
+ * documentos»; y sobre la primera versión con enlaces: «no me sirve que no
+ * vaya el PDF, hay que encontrar cómo y también tiene que ir todo junto».
+ *
+ * Cómo cabe: los tomos ya guardados en el bucket se unen en UN PDF y se
+ * compacta (`pdf/compactar.ts`: las fuentes que cada guía repetía quedan en
+ * una). Si aun así pasa de lo que Gmail acepta (`LIMITE_ADJUNTOS_BYTES`),
+ * los tomos se reparten en PARTES que sí quepan (`partirTomos`) y cada parte
+ * va en su propio correo con su rango de «#n»; la lista de empaque y el
+ * surtido van en el de la parte 1.
  *
  * Reglas:
  * - UNA vez por corte (`tiktok_cortes.correo_enviado_en`, migración 0172,
@@ -17,13 +24,24 @@
  * - Un envío que falla deja constancia en `tiktok_sync_log` (tarea
  *   `correo-corte`) y se reintenta a los `MINUTOS_ENTRE_INTENTOS`.
  */
+import { PDFDocument } from "pdf-lib";
 import { enviarCorreo } from "./correo";
 import { registrarCorreo } from "./tiktok-faltantes-correo";
-import { cargarCorte, enlaceDeTomo, estadoEtiquetasDelCorte, pdfSurtidoDelCorte } from "./tiktok-despacho";
+import { cargarCorte, estadoEtiquetasDelCorte, pdfEtiquetasDelCorte, pdfSurtidoDelCorte } from "./tiktok-despacho";
 import { pdfListaDeEmpaque } from "../tiktok/empaque-pdf";
 import { rangoDeTomo, tomosDeCorte } from "../tiktok/despacho";
 import { etiquetaDeModelos } from "../tiktok/corte-modelos";
-import { asuntoDeCorte, cuerpoDeCorte, destinatariosDeCortes, SEGUNDOS_ENLACE_CORREO, type DatosCorreoCorte, type TomoDeCorreo } from "../tiktok/corte-correo";
+import { compactarPdf } from "../pdf/compactar";
+import {
+  asuntoDeCorte,
+  cuerpoDeCorte,
+  destinatariosDeCortes,
+  LIMITE_ADJUNTOS_BYTES,
+  nombreDeEtiquetas,
+  partirTomos,
+  type DatosCorreoCorte,
+  type EtiquetasDelCorreo,
+} from "../tiktok/corte-correo";
 
 export const TAREA_CORREO_CORTE = "correo-corte";
 /** Tras un envío fallido, cuánto se espera para volver a intentar. */
@@ -34,6 +52,8 @@ export interface ResultadoCorreoCorte {
   /** por qué no se intentó (ya se mandó, es de un vendedor externo, etiquetas incompletas…) */
   omitido?: string;
   motivo?: string;
+  /** en cuántos correos salieron las etiquetas (1 = todo junto) */
+  partes?: number;
 }
 
 /** Cómo se nombra el filtro del corte en el correo («solo GT148 · BLK · vence hoy», «solo muestras»). */
@@ -57,6 +77,30 @@ async function intentoReciente(admin: any, accountId: string, corteId: number): 
     .contains("detalle", { corteId })
     .limit(1);
   return Boolean(data?.length);
+}
+
+interface TomoLeido {
+  tomo: number;
+  bytes: Uint8Array;
+  /** primer y último «#n» del tomo y cuántos paquetes trae */
+  desde: number;
+  hasta: number;
+  paquetes: number;
+}
+
+/**
+ * Une varios tomos (ya armados, cada uno con sus hojas 4 × 6) en UN PDF y
+ * lo compacta. Devuelve los bytes y cuánto se quitó.
+ */
+async function unirTomos(tomos: TomoLeido[]): Promise<{ bytes: Uint8Array; quitados: number }> {
+  const todo = await PDFDocument.create();
+  for (const t of tomos) {
+    const origen = await PDFDocument.load(t.bytes, { ignoreEncryption: true });
+    const paginas = await todo.copyPages(origen, origen.getPageIndices());
+    for (const p of paginas) todo.addPage(p);
+  }
+  const r = await compactarPdf(todo);
+  return { bytes: await todo.save(), quitados: r.quitados };
 }
 
 /**
@@ -92,47 +136,98 @@ export async function enviarCorreoDeCorte(admin: any, accountId: string, corteId
 
   const para = destinatariosDeCortes(process.env.CORREO_CORTES_TIKTOK);
   let asunto = `Corte #${c.numero}`;
+  const inicio = Date.now();
   try {
     const corte = await cargarCorte(admin, accountId, corteId);
     const [lista, surtido] = await Promise.all([pdfListaDeEmpaque(corte), pdfSurtidoDelCorte(admin, accountId, corteId)]);
+    const documentos = [
+      { nombre: `Corte-${c.numero}-lista-de-empaque.pdf`, contenido: Buffer.from(lista) },
+      { nombre: `Corte-${c.numero}-surtido.pdf`, contenido: Buffer.from(surtido) },
+    ];
+    const pesoDocumentos = documentos.reduce((s, d) => s + d.contenido.length, 0);
+
+    // 1. Los tomos ya armados (están guardados: `estado.completo`).
     const totalTomos = tomosDeCorte(Number(c.pedidos));
-    const tomos: TomoDeCorreo[] = [];
+    const tomos: TomoLeido[] = [];
     for (let t = 1; t <= totalTomos; t++) {
       const rango = rangoDeTomo(t, Number(c.pedidos), corte.paquetes.length);
       const desde = rango ? (corte.paquetes[rango.desde]?.numero ?? rango.desde + 1) : (t - 1) * 200 + 1;
       const hasta = rango ? (corte.paquetes[Math.max(rango.desde, rango.hasta - 1)]?.numero ?? rango.hasta) : t * 200;
-      tomos.push({ tomo: t, desde, hasta, url: await enlaceDeTomo(admin, accountId, corteId, t, SEGUNDOS_ENLACE_CORREO) });
+      const bytes = await pdfEtiquetasDelCorte(admin, accountId, corteId, t);
+      tomos.push({ tomo: t, bytes, desde, hasta, paquetes: rango ? rango.hasta - rango.desde : 0 });
     }
-    const adjuntos = [
-      { nombre: `Corte-${c.numero}-lista-de-empaque.pdf`, contenido: Buffer.from(lista) },
-      { nombre: `Corte-${c.numero}-surtido.pdf`, contenido: Buffer.from(surtido) },
-    ];
-    const datos: DatosCorreoCorte = {
-      numero: Number(c.numero),
-      creadoEn: String(c.creado_en),
-      pedidos: Number(c.pedidos),
-      pares: Number(c.pares ?? 0),
-      paquetes: corte.paquetes.length,
-      filtro: filtroDelCorte({ modelos: c.modelos ?? null, color: c.color ?? null, muestras: c.muestras === true, vence_hoy: c.vence_hoy === true }),
-      handover: String(c.handover ?? "PICKUP"),
-      tomos,
-      adjuntos: adjuntos.map((a) => a.nombre),
-    };
-    asunto = asuntoDeCorte(datos);
-    const { html, texto } = cuerpoDeCorte(datos);
-    const r = await enviarCorreo({ para, asunto, html, texto, adjuntos });
-    await registrarCorreo(admin, accountId, TAREA_CORREO_CORTE, para.join(", "), asunto, r, {
-      corteId,
-      numero: c.numero,
-      tomos: totalTomos,
-      enlaces: tomos.filter((t) => t.url).length,
-      adjuntos: adjuntos.map((a) => ({ nombre: a.nombre, bytes: a.contenido.length })),
-    });
-    if (!r.enviado) await soltar(admin, accountId, corteId);
-    return r.enviado ? { enviado: true } : { enviado: false, motivo: r.motivo };
+    const pesoTomos = tomos.reduce((s, t) => s + t.bytes.length, 0);
+
+    // 2. Todo junto si cabe; si no, en las partes que quepan.
+    const presupuesto = Math.max(1, LIMITE_ADJUNTOS_BYTES - pesoDocumentos);
+    const partes: { tomos: TomoLeido[]; bytes: Uint8Array; quitados: number }[] = [];
+    const junto = await unirTomos(tomos);
+    if (junto.bytes.length <= presupuesto) partes.push({ tomos, bytes: junto.bytes, quitados: junto.quitados });
+    else {
+      // El peso de cada tomo solo (compactado aparte) es un tope de lo que
+      // pesa junto con otros: repartir con él nunca pasa del presupuesto.
+      const pesosSolos = await Promise.all(tomos.map(async (t) => ({ tomo: t.tomo, bytes: (await unirTomos([t])).bytes.length })));
+      for (const grupo of partirTomos(pesosSolos, presupuesto)) {
+        const delGrupo = tomos.filter((t) => grupo.includes(t.tomo));
+        const u = await unirTomos(delGrupo);
+        partes.push({ tomos: delGrupo, bytes: u.bytes, quitados: u.quitados });
+      }
+    }
+
+    // 3. Un correo por parte; el primero lleva la lista y el surtido.
+    const filtro = filtroDelCorte({ modelos: c.modelos ?? null, color: c.color ?? null, muestras: c.muestras === true, vence_hoy: c.vence_hoy === true });
+    const enviados: { asunto: string; bytes: number; id?: string }[] = [];
+    for (let i = 0; i < partes.length; i++) {
+      const parte = partes[i];
+      const marca = partes.length > 1 ? { n: i + 1, de: partes.length } : null;
+      const etiquetas: EtiquetasDelCorreo = {
+        nombre: nombreDeEtiquetas(Number(c.numero), marca),
+        desde: parte.tomos[0].desde,
+        hasta: parte.tomos[parte.tomos.length - 1].hasta,
+        guias: parte.tomos.reduce((s, t) => s + t.paquetes, 0),
+        bytes: parte.bytes.length,
+      };
+      const adjuntos = [{ nombre: etiquetas.nombre, contenido: Buffer.from(parte.bytes) }, ...(i === 0 ? documentos : [])];
+      const datos: DatosCorreoCorte = {
+        numero: Number(c.numero),
+        creadoEn: String(c.creado_en),
+        pedidos: Number(c.pedidos),
+        pares: Number(c.pares ?? 0),
+        paquetes: corte.paquetes.length,
+        filtro,
+        handover: String(c.handover ?? "PICKUP"),
+        etiquetas,
+        parte: marca,
+        adjuntos: adjuntos.map((a) => a.nombre),
+      };
+      asunto = asuntoDeCorte(datos);
+      const { html, texto } = cuerpoDeCorte(datos);
+      const r = await enviarCorreo({ para, asunto, html, texto, adjuntos });
+      const detalle = {
+        corteId,
+        numero: c.numero,
+        parte: marca,
+        tomos: parte.tomos.map((t) => t.tomo),
+        pesoTomos,
+        pesoJunto: junto.bytes.length,
+        quitados: parte.quitados,
+        adjuntos: adjuntos.map((a) => ({ nombre: a.nombre, bytes: a.contenido.length })),
+        ms: Date.now() - inicio,
+        ...(enviados.length ? { yaEnviados: enviados } : {}),
+      };
+      await registrarCorreo(admin, accountId, TAREA_CORREO_CORTE, para.join(", "), asunto, r, detalle);
+      if (!r.enviado) {
+        // Lo que ya salió no se puede deshacer: el reintento vuelve a mandar
+        // todo y la bitácora lo dice (`yaEnviados`).
+        await soltar(admin, accountId, corteId);
+        return { enviado: false, motivo: r.motivo, partes: partes.length };
+      }
+      enviados.push({ asunto, bytes: parte.bytes.length, id: r.id });
+    }
+    return { enviado: true, partes: partes.length };
   } catch (err) {
     const motivo = (err as Error).message;
-    await registrarCorreo(admin, accountId, TAREA_CORREO_CORTE, para.join(", "), asunto, { enviado: false, motivo }, { corteId, numero: c.numero });
+    await registrarCorreo(admin, accountId, TAREA_CORREO_CORTE, para.join(", "), asunto, { enviado: false, motivo }, { corteId, numero: c.numero, ms: Date.now() - inicio });
     await soltar(admin, accountId, corteId);
     return { enviado: false, motivo };
   }
