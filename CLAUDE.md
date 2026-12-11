@@ -1461,6 +1461,20 @@ guárdala numerada.
   preparados), es decir, lo que había en la mesa para preparar. Si la cuenta
   falla dice «sin dato», no cero. Cada despacho (GETAC, David, saldos) enseña
   el suyo.
+  **FECHA MÁXIMA DE ENVÍO al lado de cada corte** (RPC `tiktok_plazos_cortes`,
+  migración 0173; `plazosDeCortes` en `tiktok-despacho.ts`;
+  `CorteResumen.plazosEnvio`; `diaCorto` y `partesDePlazoEnvio` en
+  `tiktok/plazos.ts` puros con pruebas; dueño, 11-dic-2026: «que diga al lado
+  la fecha máxima de envío que se tiene que mandar; si hay diferentes fechas
+  me pones 100 paquetes hasta tal fecha y 100 hasta tal»): por corte, los
+  pedidos VIVOS (cancelados fuera) agrupados por el día de México en que vence
+  su plazo de RECOLECCIÓN de TikTok (`plazos.recoleccion` = `tts_sla_time`,
+  UTC−6 fijo). Una sola fecha → «Enviar antes del 15-dic» («Enviar hoy»,
+  «Enviar antes de mañana»); varias → «290 hasta el 15-dic · 28 hasta el
+  16-dic»; lo vencido en rojo, lo de hoy resaltado y lo que TikTok no trajo
+  con plazo aparte («N sin plazo leído»). Si la lectura falla no se enseña
+  nada: nunca una fecha inventada. Ese día el corte #208 tenía 290 hasta el
+  15-dic y 28 hasta el 16-dic.
   **El código del pedido en la guía va alineado a los puntos de la térmica**
   (`moduloParaTermica`, `alPuntoDeImpresora` en `etiquetas/code128.ts`;
   `VERSION_ESTAMPA` 7; dueño, 22-sep-2026: «a veces sale borroso el código
