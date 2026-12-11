@@ -9,7 +9,7 @@ import { contarSinTiempo, hayQueSeguir } from "@/lib/tiktok/lunes";
 import { avanceDeTomos, tomosDeCorte } from "@/lib/tiktok/despacho";
 import { COLOR_REVUELTOS, etiquetaDeModelos, normalizarModelos, type PendientesPorModelo, type ResumenRetenidos } from "@/lib/tiktok/corte-modelos";
 import { textoTiempoPreparacion } from "@/lib/tiktok/tiempo-preparacion";
-import type { ResumenPlazos } from "@/lib/tiktok/plazos";
+import { partesDePlazoEnvio, type PlazoEnvioDeCorte, type ResumenPlazos } from "@/lib/tiktok/plazos";
 import { cierresDeRondas, revisarSimulacion, type CierreDeCorte, type ModoCorte } from "@/lib/tiktok/revision-corte";
 import { Aviso, Seccion } from "@/components/ui/pagina";
 import { confirmar } from "@/components/ui/confirmar";
@@ -59,6 +59,8 @@ export interface CorteResumen {
   /** primera y última constancia de preparado (tiempo de preparación); null = nada preparado */
   primeraPrep?: string | null;
   ultimaPrep?: string | null;
+  /** fecha máxima de envío: cuántos pedidos vivos vencen cada día (recolección de TikTok); null = no se pudo leer */
+  plazosEnvio?: PlazoEnvioDeCorte[] | null;
 }
 
 /** Cómo se nombra el filtro de un corte: «solo GT148», «solo GT148 · BLK», «solo muestras», «solo muestras de GT148», «solo lo que vence hoy». */
@@ -160,6 +162,7 @@ export function DespachoTikTok({
   vendedor = null,
   retenidos = null,
   puedeRetener = false,
+  hoyMx = null,
 }: {
   pendientes: number;
   /** cuántos pendientes son muestras gratis (el botón «Corte muestras» lo enseña) */
@@ -178,6 +181,8 @@ export function DespachoTikTok({
   retenidos?: ResumenRetenidos | null;
   /** solo el dueño cambia la lista de retenidos */
   puedeRetener?: boolean;
+  /** el día de HOY en México (YYYY-MM-DD) para decir «hoy» / «mañana» en la fecha máxima de envío de cada corte */
+  hoyMx?: string | null;
 }) {
   const router = useRouter();
   const [handover, setHandover] = useState<"PICKUP" | "DROP_OFF">("PICKUP");
@@ -1198,6 +1203,28 @@ export function DespachoTikTok({
                     const completo = listos != null && listos >= vivosDe(c);
                     const tiempo = textoTiempoPreparacion(c.primeraPrep, c.ultimaPrep, completo);
                     return tiempo ? <span className="ml-2 text-xs font-normal texto-2">{tiempo}</span> : null;
+                  })()}
+                  {(() => {
+                    // Fecha máxima de envío (plazo de recolección de TikTok), por
+                    // fecha si el corte trae varias (dueño, 11-dic-2026).
+                    if (!hoyMx || !c.plazosEnvio?.length) return null;
+                    const partes = partesDePlazoEnvio(c.plazosEnvio, hoyMx);
+                    if (!partes.length) return null;
+                    return (
+                      <span className="ml-2 inline-flex flex-wrap items-center gap-1 text-xs font-normal" title="Hasta cuándo tiene que recolectar la paquetería según TikTok (fecha de México)">
+                        <Clock size={12} aria-hidden style={{ color: "var(--ink-muted)" }} />
+                        {partes.map((p, i) => (
+                          <span
+                            key={p.texto}
+                            className="font-semibold"
+                            style={{ color: p.vencido ? "var(--estado-critico)" : p.hoy ? "var(--critico-texto)" : "var(--ink-2)" }}
+                          >
+                            {i > 0 ? "· " : ""}
+                            {p.texto}
+                          </span>
+                        ))}
+                      </span>
+                    );
                   })()}
                 </div>
                 {armandoEtiquetas[c.id] ? (

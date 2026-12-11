@@ -131,3 +131,59 @@ export function ordenarPorVencimiento<T extends PendienteConPlazo>(pendientes: T
   };
   return [...pendientes].sort((a, b) => ms(a) - ms(b));
 }
+
+// ---------------------------------------------------------------------------
+// FECHA MÁXIMA DE ENVÍO de un corte (dueño, 11-dic-2026: «que diga al lado
+// la fecha máxima de envío que se tiene que mandar; si hay diferentes
+// fechas, 100 paquetes hasta tal fecha y 100 hasta tal»)
+// ---------------------------------------------------------------------------
+
+export interface PlazoEnvioDeCorte {
+  /** día de México (YYYY-MM-DD) en que vence la recolección; null = sin plazo leído */
+  dia: string | null;
+  pedidos: number;
+}
+
+export interface ParteDePlazoEnvio {
+  texto: string;
+  /** el plazo ya pasó */
+  vencido: boolean;
+  /** vence hoy */
+  hoy: boolean;
+}
+
+const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+/** «15-dic» a partir de YYYY-MM-DD; «hoy» o «mañana» si cae ahí. */
+export function diaCorto(dia: string, hoy: string): string {
+  if (dia === hoy) return "hoy";
+  const manana = new Date(Date.parse(`${hoy}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  if (dia === manana) return "mañana";
+  const [, m, d] = dia.split("-");
+  const mes = MESES_CORTOS[Number(m) - 1] ?? m;
+  return `${Number(d)}-${mes}`;
+}
+
+/**
+ * Las partes del texto «Enviar antes de…» de un corte: una por fecha, en
+ * orden, con cuántos pedidos vencen ese día. Con UNA sola fecha no se repite
+ * el número (ya está en el renglón); con varias, «289 hasta el 15-dic ·
+ * 28 hasta el 16-dic». Lo sin plazo leído va al final.
+ */
+export function partesDePlazoEnvio(renglones: PlazoEnvioDeCorte[], hoy: string): ParteDePlazoEnvio[] {
+  const conDia = renglones.filter((r) => r.dia && r.pedidos > 0).sort((a, b) => (a.dia! < b.dia! ? -1 : a.dia! > b.dia! ? 1 : 0));
+  const sinDia = renglones.filter((r) => !r.dia).reduce((s, r) => s + r.pedidos, 0);
+  const n = (x: number) => x.toLocaleString("es-MX");
+  const hasta = (dia: string) => {
+    const c = diaCorto(dia, hoy);
+    return c === "hoy" || c === "mañana" ? c : `el ${c}`;
+  };
+  const partes: ParteDePlazoEnvio[] = conDia.map((r) => {
+    const c = diaCorto(r.dia!, hoy);
+    const solo = conDia.length === 1 && !sinDia;
+    const texto = solo ? (c === "hoy" ? "Enviar hoy" : `Enviar antes de${c === "mañana" ? "" : "l"} ${c}`) : `${n(r.pedidos)} hasta ${hasta(r.dia!)}`;
+    return { texto, vencido: r.dia! < hoy, hoy: r.dia === hoy };
+  });
+  if (sinDia) partes.push({ texto: `${n(sinDia)} sin plazo leído`, vencido: false, hoy: false });
+  return partes;
+}

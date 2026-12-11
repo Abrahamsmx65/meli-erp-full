@@ -2,7 +2,7 @@ import { clienteServidor } from "@/lib/supabase/server";
 import { contarMuestras } from "@/lib/tiktok/corte-modelos";
 import { contarVencenHoy, resumirPlazos } from "@/lib/tiktok/plazos";
 import { cuentaActiva } from "@/lib/datos/repos";
-import { avanceDeCortes, pendientesDeCorte, pendientesPartidos, preparadosDesde, tiemposDeCortes, pendientesPorModeloDeCuenta } from "@/lib/servicios/tiktok-despacho";
+import { avanceDeCortes, pendientesDeCorte, pendientesPartidos, plazosDeCortes, preparadosDesde, tiemposDeCortes, pendientesPorModeloDeCuenta } from "@/lib/servicios/tiktok-despacho";
 import { inicioDeHoyMx, resumirPreparadosHoy } from "@/lib/tiktok/despacho";
 import { rolDeSesion } from "@/lib/acceso/roles";
 import { DespachoTikTok, type CorteResumen } from "@/components/despacho-tiktok";
@@ -49,7 +49,7 @@ export default async function Despacho({ searchParams }: { searchParams: Promise
   const pedidosRetenidosP = partidosP.then((r) => r.pedidosRetenidos);
   // Los OTROS despachos (el dueño y cada vendedor externo que no sea este), para los enlaces de arriba.
   const otros: (string | null)[] = [null, ...clavesDeVendedores()].filter((v) => v !== vendedor);
-  const [pendientes, cortesResultado, token, porModelo, avance, tiempos, deLosOtros, retenidos, pedidosRetenidos, preparadosHoy] = await Promise.all([
+  const [pendientes, cortesResultado, token, porModelo, avance, tiempos, deLosOtros, retenidos, pedidosRetenidos, preparadosHoy, plazosEnvio] = await Promise.all([
     pendientesP,
     cortesP,
     tokenPreparar(cuenta.id),
@@ -85,6 +85,9 @@ export default async function Despacho({ searchParams }: { searchParams: Promise
     // Paquetes PREPARADOS HOY (México) en los cortes de la lista, para la
     // cifra de arriba (dueño, 11-dic-2026).
     cortesP.then((r) => preparadosDesde(supabase, cuenta.id, (r.data ?? []).map((c: any) => Number(c.id)), inicioDeHoyMx())),
+    // Fecha máxima de envío (plazo de recolección de TikTok) por corte, con
+    // cuántos pedidos vencen cada día (dueño, 11-dic-2026).
+    cortesP.then((r) => plazosDeCortes(supabase, cuenta.id, (r.data ?? []).map((c: any) => Number(c.id)))),
   ]);
   if (cortesResultado.error) {
     throw new Error(`No se pudieron leer los cortes de TikTok: ${cortesResultado.error.message}`);
@@ -119,7 +122,9 @@ export default async function Despacho({ searchParams }: { searchParams: Promise
     enviados: avance?.get(Number(c.id))?.enviados ?? 0,
     primeraPrep: tiempos.get(Number(c.id))?.primera ?? null,
     ultimaPrep: tiempos.get(Number(c.id))?.ultima ?? null,
+    plazosEnvio: plazosEnvio.get(Number(c.id)) ?? null,
   }));
+  const hoyMx = inicioDeHoyMx().slice(0, 10);
 
   // «Preparados hoy: X de Y»: Y = lo preparado hoy más lo que sigue pendiente
   // en los cortes de la lista (lo que había en la mesa para preparar).
@@ -174,6 +179,7 @@ export default async function Despacho({ searchParams }: { searchParams: Promise
         vendedor={vendedor}
         retenidos={retenidos}
         puedeRetener={esDueno}
+        hoyMx={hoyMx}
       />
       <EnlacePreparar tokenInicial={token} origen={origen} />
     </Pagina>

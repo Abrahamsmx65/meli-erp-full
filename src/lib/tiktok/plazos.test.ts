@@ -70,3 +70,31 @@ describe("pedidosQueVencenHoy (corte de lo que vence hoy, 10-dic-2026)", () => {
     expect(pedidosQueVencenHoy(lista, false, AHORA)).toBe(lista);
   });
 });
+
+describe("fecha máxima de envío del corte", () => {
+  it("una sola fecha dice «Enviar antes del …»; hoy y mañana con palabra", async () => {
+    const { partesDePlazoEnvio, diaCorto } = await import("./plazos");
+    expect(diaCorto("2026-12-15", "2026-12-11")).toBe("15-dic");
+    expect(diaCorto("2026-12-11", "2026-12-11")).toBe("hoy");
+    expect(diaCorto("2026-12-12", "2026-12-11")).toBe("mañana");
+    expect(partesDePlazoEnvio([{ dia: "2026-12-15", pedidos: 319 }], "2026-12-11")).toEqual([{ texto: "Enviar antes del 15-dic", vencido: false, hoy: false }]);
+    expect(partesDePlazoEnvio([{ dia: "2026-12-11", pedidos: 5 }], "2026-12-11")[0]).toMatchObject({ texto: "Enviar hoy", hoy: true });
+    expect(partesDePlazoEnvio([{ dia: "2026-12-12", pedidos: 5 }], "2026-12-11")[0].texto).toBe("Enviar antes de mañana");
+  });
+  it("con varias fechas, cuántos hasta cada una, en orden, y lo vencido marcado", async () => {
+    const { partesDePlazoEnvio } = await import("./plazos");
+    const partes = partesDePlazoEnvio(
+      [
+        { dia: "2026-12-16", pedidos: 28 },
+        { dia: "2026-12-15", pedidos: 291 },
+        { dia: "2026-12-10", pedidos: 3 },
+        { dia: null, pedidos: 2 },
+      ],
+      "2026-12-11",
+    );
+    expect(partes.map((p) => p.texto)).toEqual(["3 hasta el 10-dic", "291 hasta el 15-dic", "28 hasta el 16-dic", "2 sin plazo leído"]);
+    expect(partes[0].vencido).toBe(true);
+    expect(partes[1].vencido).toBe(false);
+    expect(partesDePlazoEnvio([], "2026-12-11")).toEqual([]);
+  });
+});

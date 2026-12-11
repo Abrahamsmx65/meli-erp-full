@@ -23,7 +23,7 @@ import { indexarAlias, resolverFnsku, type AliasColorAmazon } from "../tiktok/fn
 import { contarSinTiempo, corteQueContinua, ERROR_SIN_TIEMPO, erroresAlUnir, ordenarPorAntiguedad, partirEnTandas, type PendienteConFecha } from "../tiktok/lunes";
 import { diaMx } from "../tiktok/ventas";
 import { compactarPdf } from "../pdf/compactar";
-import { pedidosQueVencenHoy } from "../tiktok/plazos";
+import { pedidosQueVencenHoy, type PlazoEnvioDeCorte } from "../tiktok/plazos";
 import {
   mismoFiltro,
   normalizarModelos,
@@ -544,6 +544,35 @@ export async function tiemposDeCortes(
     return new Map();
   }
   return tiempos;
+}
+
+/**
+ * FECHA MÁXIMA DE ENVÍO por corte (RPC `tiktok_plazos_cortes`, migración
+ * 0173): por cada corte, cuántos pedidos vivos vencen cada día según el plazo
+ * de recolección de TikTok (día de México; null = sin plazo leído). Dueño,
+ * 11-dic-2026: «que diga al lado la fecha máxima de envío que se tiene que
+ * mandar; si hay diferentes fechas, 100 paquetes hasta tal fecha y 100
+ * hasta tal». Si la lectura falla, el mapa sale vacío y la pantalla no
+ * enseña nada (nunca una fecha inventada).
+ */
+export async function plazosDeCortes(db: DB, accountId: string, corteIds: number[]): Promise<Map<number, PlazoEnvioDeCorte[]>> {
+  const ids = [...new Set(corteIds.filter((id) => Number.isFinite(id)))];
+  const salida = new Map<number, PlazoEnvioDeCorte[]>();
+  if (!ids.length) return salida;
+  try {
+    const { data, error } = await db.rpc("tiktok_plazos_cortes", { p_account: accountId, p_cortes: ids });
+    if (error) throw new Error(error.message);
+    for (const r of (data ?? []) as any[]) {
+      const id = Number(r.corte_id);
+      const lista = salida.get(id) ?? [];
+      lista.push({ dia: r.dia ? String(r.dia).slice(0, 10) : null, pedidos: Number(r.pedidos ?? 0) });
+      salida.set(id, lista);
+    }
+  } catch (err) {
+    console.error("tiktok_plazos_cortes:", (err as Error).message);
+    return new Map();
+  }
+  return salida;
 }
 
 /**
