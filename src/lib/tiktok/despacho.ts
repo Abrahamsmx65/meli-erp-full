@@ -172,6 +172,28 @@ export function necesitaFranja(paqueteria: string | null | undefined): boolean {
   return !PAQUETERIAS_CON_ESPACIO.some((re) => re.test(nombre));
 }
 
+/**
+ * La HOJA de cada etiqueta: 4 × 6 pulgadas en puntos (288 × 432), el tamaño
+ * de la térmica (dueño, 11-dic-2026: «revisa que las etiquetas sí salen en
+ * formato PDF 4 × 6 pulgadas»). TikTok solo entrega la guía en A6
+ * (105 × 148 mm = 297.6 × 419.5 pt): se encaja en esta hoja.
+ */
+export const ETIQUETA_4X6: readonly [number, number] = [288, 432];
+
+/**
+ * Dónde cae la guía dentro de la hoja de 4 × 6: a escala uniforme para que
+ * quepa en el ancho y en el alto que deja la `franja` de abajo (la del
+ * estampado en las guías que llenan la hoja), centrada a lo ancho y pegada
+ * ARRIBA. Lo que sobra abajo queda libre para el estampado.
+ */
+export function encajarEnEtiqueta(ancho: number, alto: number, franja = 0, hoja: readonly [number, number] = ETIQUETA_4X6): { x: number; y: number; ancho: number; alto: number; escala: number } {
+  const libre = Math.max(1, hoja[1] - Math.max(0, franja));
+  const escala = ancho > 0 && alto > 0 ? Math.min(hoja[0] / ancho, libre / alto) : 1;
+  const w = ancho * escala;
+  const h = alto * escala;
+  return { x: (hoja[0] - w) / 2, y: hoja[1] - h, ancho: w, alto: h, escala };
+}
+
 export interface PaqueteNumerado extends PaqueteDespacho {
   /** el número que se imprime en la etiqueta y en la lista */
   numero: number;

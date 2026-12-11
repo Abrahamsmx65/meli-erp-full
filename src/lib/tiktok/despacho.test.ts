@@ -16,6 +16,8 @@ import {
   parsearCodigoDeOrden,
   partirSku,
   renglonesDeEtiqueta,
+  encajarEnEtiqueta,
+  ETIQUETA_4X6,
   textoDeEtiqueta,
   conRenglonesGuardados,
   contarAvanceDeCortes,
@@ -524,5 +526,28 @@ describe("numerarConGuardada: la numeración impresa manda", () => {
     const hoy = corte().filter((p) => p.orderId !== "b");
     const r = numerarConGuardada(hoy, "un-color", guardada);
     expect(r.paquetes.map((p) => `${p.numero}:${p.orderId}`)).toEqual(["1:a", "3:c", "4:d"]);
+  });
+});
+
+describe("encajarEnEtiqueta (hoja de 4 × 6 pulgadas, 11-dic-2026)", () => {
+  it("una guía A6 de J&T se encoge al ancho de la hoja, centrada y pegada arriba; abajo queda libre", () => {
+    const c = encajarEnEtiqueta(297.64, 419.53, 0);
+    expect(ETIQUETA_4X6).toEqual([288, 432]);
+    expect(c.ancho).toBeCloseTo(288, 5);
+    expect(c.alto).toBeCloseTo(405.97, 1);
+    expect(c.x).toBeCloseTo(0, 5);
+    expect(c.y).toBeCloseTo(432 - 405.97, 1);
+  });
+  it("con franja (Cainiao) la guía deja los 34 pt de abajo libres", () => {
+    const c = encajarEnEtiqueta(297.64, 419.53, 34);
+    expect(c.alto).toBeCloseTo(398, 5);
+    expect(c.y).toBeCloseTo(34, 5);
+    expect(c.ancho).toBeLessThan(288);
+    expect(c.x).toBeGreaterThan(0);
+  });
+  it("una guía chica no se agranda más de lo que cabe", () => {
+    const c = encajarEnEtiqueta(100, 400, 0);
+    expect(c.alto).toBe(432);
+    expect(c.ancho).toBe(108);
   });
 });

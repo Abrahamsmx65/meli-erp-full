@@ -1355,6 +1355,39 @@ guárdala numerada.
   pie de la derecha dice «Corte #188 · Pedido 5876…». Con varios cortes en
   la mesa la guía dice de cuál es. Los tomos guardados con la versión 10 se
   rearman solos.
+  **TODA HOJA DE ETIQUETA ES DE 4 × 6 PULGADAS** (`ETIQUETA_4X6` = 288 × 432
+  pt y `encajarEnEtiqueta` en `tiktok/despacho.ts`, puros con pruebas;
+  `VERSION_ESTAMPA` 12; dueño, 11-dic-2026: «revisa que las etiquetas sí
+  salen en formato PDF 4 × 6 pulgadas»): TikTok solo entrega la guía en A6
+  (`document_size: "A6"`, 105 × 148 mm) y hasta ese día el PDF la copiaba
+  tal cual (y a las de Cainiao les crecía la hoja 34 pt, que la impresora
+  encogía un 8 %). Ahora cada guía se INCRUSTA encajada arriba de una hoja de
+  4 × 6, a escala uniforme (J&T: 288 × 406, le sobran 26 pt abajo más su
+  propio blanco; Cainiao y desconocidas: se encoge a 398 de alto y deja los
+  34 pt de la franja libres), centrada a lo ancho; el estampado va abajo al
+  100 %, sin compensar el módulo del código (la hoja ya no se encoge). Las
+  hojas separadoras de lote y la de «SIN GUÍA» también son de 4 × 6.
+  **EL CORREO DEL CORTE a quien prepara** (`tiktok/corte-correo.ts` puro con
+  pruebas: `asuntoDeCorte`, `cuerpoDeCorte`, `destinatariosDeCortes`,
+  `DESTINATARIO_CORTES` = danidarwish1@gmail.com, `SEGUNDOS_ENLACE_CORREO`
+  7 días; `servicios/tiktok-corte-correo.ts` `enviarCorreoDeCorte`;
+  `tiktok_cortes.correo_enviado_en`, migración 0172; `CORREO_CORTES_TIKTOK`
+  (coma) cambia los destinatarios; bitácora `tiktok_sync_log` tarea
+  `correo-corte`; dueño, 11-dic-2026: «cada vez que haga un corte, por atrás
+  se mande un correo a danidarwish1@gmail.com con las etiquetas y demás
+  documentos»): en cuanto las etiquetas de un corte del DUEÑO quedan
+  completas (en `calentarEtiquetasDelCorte` al entrar o al cerrar, y en
+  `calentarCortesRecientes` para los ya completos; `correoDelCorteSiToca`,
+  importado al vuelo), se manda UN correo con la lista de empaque y el
+  surtido ADJUNTOS y un ENLACE firmado de 7 días por cada tomo de etiquetas
+  (un tomo pesa ~21 MB: adjunto rebota en Gmail), con su rango «#desde a
+  #hasta» y el botón a Despacho. Se reclama con un UPDATE condicional sobre
+  `correo_enviado_en` (dos calentadores encimados no mandan dos); unir una
+  ronda o «Rearmar etiquetas» lo pone en null y el correo sale otra vez con
+  las etiquetas nuevas; un envío fallido suelta el reclamo y se reintenta a
+  los `MINUTOS_ENTRE_INTENTOS` (30, mirando la bitácora). Los cortes de
+  David y saldos no mandan nada. Los ~240 cortes de antes del despliegue se
+  marcaron como mandados en la migración.
   **El código del pedido en la guía va alineado a los puntos de la térmica**
   (`moduloParaTermica`, `alPuntoDeImpresora` en `etiquetas/code128.ts`;
   `VERSION_ESTAMPA` 7; dueño, 22-sep-2026: «a veces sale borroso el código
