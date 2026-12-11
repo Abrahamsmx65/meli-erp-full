@@ -1441,8 +1441,11 @@ guárdala numerada.
   reclamo y se reintenta a los `MINUTOS_ENTRE_INTENTOS` (30, mirando la
   bitácora; si ya había salido una parte, el reintento vuelve a mandar todo
   y la bitácora lo dice en `yaEnviados`). La bitácora `correo-corte` guarda
-  `pesoTomos`, `pesoJunto`, `quitados` y los adjuntos con sus bytes: desde
-  la base se ve cuánto encogió el PDF real. Los cortes de David y saldos no
+  `pesoTomos`, `pesoJunto`, `quitados` y los adjuntos con sus bytes. Medido
+  con guías reales el mismo día (corte #208, 319 guías de J&T en 2 tomos,
+  reenviado a mano poniendo `correo_enviado_en` en null): los tomos pesaban
+  19.3 MB y el PDF unido y compactado 4.4 MB (3,161 objetos quitados, ~14 KB
+  por guía, 6 s en total): un corte de ~1,250 guías cabe en un solo correo. Los cortes de David y saldos no
   mandan nada. Los ~240 cortes de antes del despliegue se marcaron como
   mandados en la migración.
   **El código del pedido en la guía va alineado a los puntos de la térmica**
