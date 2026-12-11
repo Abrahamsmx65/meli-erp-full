@@ -1398,8 +1398,9 @@ guárdala numerada.
   hojas separadoras de lote y la de «SIN GUÍA» también son de 4 × 6.
   **EL CORREO DEL CORTE a quien prepara** (`tiktok/corte-correo.ts` puro con
   pruebas: `asuntoDeCorte`, `cuerpoDeCorte`, `destinatariosDeCortes`,
-  `DESTINATARIO_CORTES` = danidarwish1@gmail.com, `SEGUNDOS_ENLACE_CORREO`
-  7 días; `servicios/tiktok-corte-correo.ts` `enviarCorreoDeCorte`;
+  `DESTINATARIO_CORTES` = danidarwish1@gmail.com, `LIMITE_ADJUNTOS_BYTES`,
+  `partirTomos`, `nombreDeEtiquetas`; `servicios/tiktok-corte-correo.ts`
+  `enviarCorreoDeCorte`;
   `tiktok_cortes.correo_enviado_en`, migración 0172; `CORREO_CORTES_TIKTOK`
   (coma) cambia los destinatarios; bitácora `tiktok_sync_log` tarea
   `correo-corte`; dueño, 11-dic-2026: «cada vez que haga un corte, por atrás
@@ -1407,16 +1408,43 @@ guárdala numerada.
   documentos»): en cuanto las etiquetas de un corte del DUEÑO quedan
   completas (en `calentarEtiquetasDelCorte` al entrar o al cerrar, y en
   `calentarCortesRecientes` para los ya completos; `correoDelCorteSiToca`,
-  importado al vuelo), se manda UN correo con la lista de empaque y el
-  surtido ADJUNTOS y un ENLACE firmado de 7 días por cada tomo de etiquetas
-  (un tomo pesa ~21 MB: adjunto rebota en Gmail), con su rango «#desde a
-  #hasta» y el botón a Despacho. Se reclama con un UPDATE condicional sobre
-  `correo_enviado_en` (dos calentadores encimados no mandan dos); unir una
-  ronda o «Rearmar etiquetas» lo pone en null y el correo sale otra vez con
-  las etiquetas nuevas; un envío fallido suelta el reclamo y se reintenta a
-  los `MINUTOS_ENTRE_INTENTOS` (30, mirando la bitácora). Los cortes de
-  David y saldos no mandan nada. Los ~240 cortes de antes del despliegue se
-  marcaron como mandados en la migración.
+  importado al vuelo, solo si a la función le quedan
+  `MS_PARA_CORREO_CORTE` = 120 s: lo manda el eslabón de fondo o el cron de
+  cada minuto, no las llamadas de 75 s de la pantalla), se manda el correo
+  con el PDF COMPLETO de las etiquetas ADJUNTO («Corte-190-etiquetas.pdf»,
+  con su rango «#desde a #hasta» y su peso), la lista de empaque y el
+  surtido, y el botón a Despacho. La primera versión mandaba ENLACES
+  firmados a los tomos porque un corte de 1,000 guías pesaba ~50 MB (dueño,
+  mismo día: «no me sirve que no vaya el PDF, hay que encontrar cómo y
+  también tiene que ir todo junto»). **Cómo cabe: `pdf/compactar.ts`**
+  (`compactarPdf`, puro con pruebas que comparan el render con `pdftoppm`
+  píxel por píxel): cada guía de TikTok trae sus fuentes adentro y
+  `embedPdf` las copiaba una vez por hoja (~45 KB por guía); se saca a cada
+  objeto indirecto una huella estructural (Merkle: contenido con las
+  referencias resueltas) y los repetidos quedan en UNO, redirigiendo las
+  referencias y borrando los demás; páginas, árbol de páginas, catálogo,
+  anotaciones y todo diccionario con `/Parent`, `/Kids` o `/P` nunca se
+  juntan. Hay que `flush()` antes (las páginas que `embedPdf` copió viven
+  fuera del contexto hasta entonces). Se aplica al armar cada tomo
+  (`pdfEtiquetasDelCorte`, bitácora `guias` con `bytes` y `compactado`) y al
+  unir los tomos para el correo (`unirTomos`: `copyPages` + compactar). Si
+  aun así el PDF pasa de `LIMITE_ADJUNTOS_BYTES` (17.5 MB: Gmail rechaza el
+  correo de más de 25 MB ya en base64; Resend admite 40), los tomos se
+  reparten en PARTES que quepan (`partirTomos`, tomos seguidos; un tomo
+  nunca se parte) y cada parte va en SU correo («… · etiquetas parte 2 de 3
+  (#401 a #800)», `Corte-190-etiquetas-parte-2-de-3.pdf`); la lista y el
+  surtido van en el de la parte 1. El tiempo de espera de Resend crece con
+  el peso (`enviarCorreo`: 30 s + 3 s por MB). Se reclama con un UPDATE
+  condicional sobre `correo_enviado_en` (dos calentadores encimados no
+  mandan dos); unir una ronda o «Rearmar etiquetas» lo pone en null y el
+  correo sale otra vez con las etiquetas nuevas; un envío fallido suelta el
+  reclamo y se reintenta a los `MINUTOS_ENTRE_INTENTOS` (30, mirando la
+  bitácora; si ya había salido una parte, el reintento vuelve a mandar todo
+  y la bitácora lo dice en `yaEnviados`). La bitácora `correo-corte` guarda
+  `pesoTomos`, `pesoJunto`, `quitados` y los adjuntos con sus bytes: desde
+  la base se ve cuánto encogió el PDF real. Los cortes de David y saldos no
+  mandan nada. Los ~240 cortes de antes del despliegue se marcaron como
+  mandados en la migración.
   **El código del pedido en la guía va alineado a los puntos de la térmica**
   (`moduloParaTermica`, `alPuntoDeImpresora` en `etiquetas/code128.ts`;
   `VERSION_ESTAMPA` 7; dueño, 22-sep-2026: «a veces sale borroso el código

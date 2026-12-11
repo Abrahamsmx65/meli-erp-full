@@ -22,6 +22,7 @@ import { codigosMeliDeSku, indexarCodigosMeli, type IndiceCodigosMeli } from "..
 import { indexarAlias, resolverFnsku, type AliasColorAmazon } from "../tiktok/fnsku";
 import { contarSinTiempo, corteQueContinua, ERROR_SIN_TIEMPO, erroresAlUnir, ordenarPorAntiguedad, partirEnTandas, type PendienteConFecha } from "../tiktok/lunes";
 import { diaMx } from "../tiktok/ventas";
+import { compactarPdf } from "../pdf/compactar";
 import { pedidosQueVencenHoy } from "../tiktok/plazos";
 import {
   mismoFiltro,
@@ -1817,7 +1818,7 @@ export async function calentarEtiquetasDelCorte(
   if (estado0.completo && !opciones.soloGuias) {
     // Con las etiquetas listas, el correo del corte a quien prepara (si
     // todavía no se mandó y queda rato para armar los adjuntos).
-    if (restante() > 25_000) await correoDelCorteSiToca(admin, accountId, corteId);
+    if (restante() > MS_PARA_CORREO_CORTE) await correoDelCorteSiToca(admin, accountId, corteId);
     return sinAvance(estado0, false);
   }
   const token = await adquirirCandado(admin, accountId, candadoEtiquetas(corteId), Math.ceil(msPresupuesto / 1000) + 30);
@@ -1837,7 +1838,7 @@ export async function calentarEtiquetasDelCorte(
       const e = await estadoEtiquetasDelCorte(admin, accountId, corteId);
       const tomosArmados = Math.max(0, e.listos.length - estado0.listos.length);
       // Recién completo: el correo del corte, si alcanza el rato.
-      if (e.completo && !opciones.soloGuias && restante() > 25_000) await correoDelCorteSiToca(admin, accountId, corteId);
+      if (e.completo && !opciones.soloGuias && restante() > MS_PARA_CORREO_CORTE) await correoDelCorteSiToca(admin, accountId, corteId);
       return { ...e, ocupado: false, guiasSinBajar, guiasBajadas, tomosArmados, guiasSinRevisar, avanzo: guiasBajadas > 0 || tomosArmados > 0 };
     };
     if (opciones.soloGuias) return cerrar();
@@ -1908,7 +1909,7 @@ export async function calentarCortesRecientes(
     if (e.completo) {
       // Ya armado: solo falta, si acaso, el correo del corte (se manda una
       // vez; un intento fallido se repite a la media hora).
-      if (restante > 40_000) await correoDelCorteSiToca(admin, accountId, c.id);
+      if (restante > MS_PARA_CORREO_CORTE) await correoDelCorteSiToca(admin, accountId, c.id);
       continue;
     }
     cortes++;
@@ -2142,6 +2143,10 @@ export async function pdfEtiquetasDelCorte(admin: any, accountId: string, corteI
     estampar(pagina, p);
   }
 
+  // Cada guía trae sus propias fuentes y se copian una vez por hoja: con
+  // 200 iguales el tomo pesaba ~9 MB. Se dejan en una (`compactarPdf`) para
+  // que el PDF completo del corte quepa adjunto en el correo.
+  const compactado = await compactarPdf(doc).catch(() => null);
   const salida = await doc.save();
   // Solo se guarda el PDF del corte si salió completo: con una guía que
   // TikTok no dio, la siguiente impresión la vuelve a intentar.
@@ -2159,7 +2164,7 @@ export async function pdfEtiquetasDelCorte(admin: any, accountId: string, corteI
       inicio: new Date().toISOString(),
       fin: new Date().toISOString(),
       estado: sinGuia || errorGuardado ? "con avisos" : "ok",
-      detalle: { corteId, tomo, paquetes: paquetesDelPdf.length, sinGuia, motivos: Object.fromEntries(motivos), errorGuardado },
+      detalle: { corteId, tomo, paquetes: paquetesDelPdf.length, sinGuia, motivos: Object.fromEntries(motivos), errorGuardado, bytes: salida.length, compactado },
     })
     .then(() => undefined, () => undefined);
   return salida;
@@ -2766,6 +2771,15 @@ export async function simularCorte(
  * de módulos. Nunca tira el calentamiento: un correo que no sale queda en
  * la bitácora y se reintenta después.
  */
+/**
+ * Rato mínimo que debe quedarle a la función para intentar el correo: hay
+ * que bajar los tomos del bucket, unirlos en un PDF, compactarlo y subirlo a
+ * Resend (un corte de 1,000 guías son decenas de MB de ida). Las llamadas
+ * cortas de la pantalla (75 s) lo saltan; lo manda el eslabón de fondo o el
+ * cron de cada minuto, que tienen más de 4 minutos.
+ */
+export const MS_PARA_CORREO_CORTE = 120_000;
+
 async function correoDelCorteSiToca(admin: any, accountId: string, corteId: number): Promise<void> {
   try {
     const { enviarCorreoDeCorte } = await import("./tiktok-corte-correo");

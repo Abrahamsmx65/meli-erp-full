@@ -53,11 +53,18 @@ export async function enviarCorreo(c: Correo): Promise<ResultadoCorreo> {
         ? { attachments: c.adjuntos.map((a) => ({ filename: a.nombre, content: a.contenido.toString("base64") })) }
         : {}),
     }),
-    signal: AbortSignal.timeout(c.adjuntos?.length ? 30_000 : 15_000),
+    // Con adjuntos grandes (el PDF de etiquetas de un corte, hasta ~18 MB)
+    // la subida a Resend tarda: 30 s más 3 s por cada MB.
+    signal: AbortSignal.timeout(c.adjuntos?.length ? 30_000 + Math.ceil(bytesAdjuntos(c) / (1024 * 1024)) * 3_000 : 15_000),
   });
   const cuerpo = (await r.json().catch(() => ({}))) as { id?: string; message?: string; name?: string };
   if (!r.ok) {
     return { enviado: false, motivo: `Resend ${r.status}: ${cuerpo.message ?? cuerpo.name ?? "sin detalle"}` };
   }
   return { enviado: true, id: cuerpo.id };
+}
+
+/** Cuánto pesan los adjuntos de un correo, en bytes. */
+export function bytesAdjuntos(c: Pick<Correo, "adjuntos">): number {
+  return (c.adjuntos ?? []).reduce((s, a) => s + a.contenido.length, 0);
 }
